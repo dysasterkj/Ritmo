@@ -506,6 +506,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Desde la búsqueda: suena solo la elegida y sigue el mix de YouTube (parecidas, otros artistas, versiones). */
     fun playFromSearch(t: Track) {
+        com.kjota.ritmo.data.SearchHistory.push(t)
         play(listOf(t), 0, radio = true)
         maybeExtendWithRadio()
     }

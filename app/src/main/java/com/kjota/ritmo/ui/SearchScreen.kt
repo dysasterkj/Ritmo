@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -74,6 +77,10 @@ fun SearchScreen(
     var typing by remember { mutableStateOf(false) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     val focus = LocalFocusManager.current
+    val history by com.kjota.ritmo.data.SearchHistory.state.collectAsStateWithLifecycle()
+    val q = text.trim().lowercase()
+    val recents = if (typing && q.isNotEmpty()) history.filter { (it.title + " " + it.artist).lowercase().contains(q) } else history
+    val showRecents = typing || (!st.loading && !st.done && st.error == null)
     LaunchedEffect(text, typing) {
         if (!typing || text.isBlank()) { suggestions = emptyList(); return@LaunchedEffect }
         delay(180)
@@ -93,6 +100,36 @@ fun SearchScreen(
                 onSearch = { typing = false; vm.search(text); focus.clearFocus() },
                 onClear = { text = ""; typing = false; vm.clearSearch() },
             )
+        }
+
+        if (showRecents && recents.isNotEmpty()) {
+            item(key = "recent_h") {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Búsquedas recientes", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White, modifier = Modifier.weight(1f))
+                    Text("Borrar todo", color = Pal.Dim, fontSize = 13.sp,
+                        modifier = Modifier.clickable { com.kjota.ritmo.data.SearchHistory.clear() }.padding(6.dp))
+                }
+            }
+            itemsIndexed(recents, key = { _, t -> "recent_" + t.id }) { _, t ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { focus.clearFocus(); typing = false; vm.playFromSearch(t) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    coil.compose.AsyncImage(
+                        model = t.thumb, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.width(88.dp).height(50.dp).clip(RoundedCornerShape(8.dp)),
+                    )
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(t.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(t.artist, color = Pal.Dim, fontSize = 13.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = { com.kjota.ritmo.data.SearchHistory.remove(t.id) }) {
+                        Icon(Icons.Rounded.Clear, "Quitar", tint = Pal.Dim)
+                    }
+                }
+            }
         }
 
         when {

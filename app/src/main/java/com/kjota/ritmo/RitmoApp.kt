@@ -13,6 +13,7 @@ class RitmoApp : Application(), ImageLoaderFactory {
         Library.init(this)
         com.kjota.ritmo.engine.YouTube.init(this)
         com.kjota.ritmo.data.Taste.init(this)
+        com.kjota.ritmo.data.SearchHistory.init(this)
         Engine.start(this)
     }
 
