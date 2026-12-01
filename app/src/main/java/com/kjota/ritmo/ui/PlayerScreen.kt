@@ -220,7 +220,7 @@ fun PlayerScreen(
                 Spacer(Modifier.weight(0.4f))
 
                 // Carátula en marco de vidrio (recorta las franjas negras de la miniatura de YouTube)
-                val swipe = remember { {A}core.Animatable(0f) }
+                val swipe = remember { androidx.compose.animation.core.Animatable(0f) }
                 Box(
                     Modifier
                         .fillMaxWidth()
