@@ -216,10 +216,22 @@ fun PlayerScreen(
                 Spacer(Modifier.weight(0.4f))
 
                 // Carátula en marco de vidrio (recorta las franjas negras de la miniatura de YouTube)
+                var swipeX by remember { mutableStateOf(0f) }
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
+                        .graphicsLayer { translationX = swipeX; alpha = 1f - (kotlin.math.abs(swipeX) / 1600f).coerceIn(0f, 0.4f) }
+                        .pointerInput(t.id) {
+                            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    val dx = swipeX
+                                    swipeX = 0f
+                                    if (dx < -size.width * 0.2f) vm.next() else if (dx > size.width * 0.2f) vm.prevTrack()
+                                },
+                                onDragCancel = { swipeX = 0f },
+                            ) { change, dx -> change.consume(); swipeX += dx }
+                        }
                         .glass(RoundedCornerShape(30.dp), strength = 1.6f)
                         .padding(6.dp)
                         .clip(RoundedCornerShape(24.dp)),
