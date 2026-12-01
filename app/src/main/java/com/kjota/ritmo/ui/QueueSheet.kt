@@ -83,6 +83,9 @@ import kotlinx.coroutines.launch
 
 /** Posiciones de reposo del panel: cerrado (0), a media altura y completo (1). */
 const val QUEUE_HALF = 0.6f
+/** Animación suave y larga (sube "flotando", sin golpe). */
+fun queueAnim(): androidx.compose.animation.core.TweenSpec<Float> =
+    androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing)
 fun queueSnap(v: Float, f: Float): Float = when {
     v < -800f -> 1f
     v > 800f -> if (f > QUEUE_HALF + 0.05f) QUEUE_HALF else 0f
@@ -114,9 +117,9 @@ fun QueuePanel(
     val rowDp = 72.dp
     val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { rowDp.toPx() }
     val settle: (Float) -> Unit = { v ->
-        scope.launch { frac.animateTo(queueSnap(v, frac.value), spring(dampingRatio = 0.85f, stiffness = 420f)) }
+        scope.launch { frac.animateTo(queueSnap(v, frac.value), queueAnim()) }
     }
-    BackHandler(enabled = frac.value > 0.5f) { scope.launch { frac.animateTo(0f, spring(stiffness = 500f)) } }
+    BackHandler(enabled = frac.value > 0.5f) { scope.launch { frac.animateTo(0f, queueAnim()) } }
     LaunchedEffect(Unit) { if (q.index > 0) listState.scrollToItem(q.index) }
 
     val conn = remember(heightPx) {
@@ -145,7 +148,7 @@ fun QueuePanel(
     Column(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = (1f - frac.value) * heightPx }
+            .graphicsLayer { translationY = (1f - frac.value) * heightPx; alpha = (frac.value * 4f).coerceIn(0f, 1f) }
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .background(Color(0xFA140A12))
             .pointerInput(Unit) { detectTapGestures { } }

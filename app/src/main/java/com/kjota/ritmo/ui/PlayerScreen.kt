@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
+import androidx.compose.animation.togetherWith
 import com.kjota.ritmo.MainViewModel
 import com.kjota.ritmo.data.Track
 
@@ -112,7 +113,7 @@ fun PlayerScreen(
     var showSleep by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         vm.openQueue.collect {
-            qFrac.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f))
+            qFrac.animateTo(1f, queueAnim())
         }
     }
     val mixOn by vm.mixOn.collectAsStateWithLifecycle()
@@ -128,16 +129,18 @@ fun PlayerScreen(
     ) {
         if (t != null) {
             // Fondo: la propia carátula, muy desenfocada, como vidrio esmerilado.
-            AsyncImage(
-                model = t.thumbHq,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { scaleX = 1.6f; scaleY = 1.6f }
-                    .blur(70.dp)
-                    .alpha(0.6f),
-            )
+            androidx.compose.animation.Crossfade(targetState = t.thumbHq, animationSpec = androidx.compose.animation.core.tween(800), modifier = Modifier.fillMaxSize(), label = "bg") { url ->
+                AsyncImage(
+                    model = url,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { scaleX = 1.6f; scaleY = 1.6f }
+                        .blur(70.dp)
+                        .alpha(0.6f),
+                )
+            }
         }
         Box(
             Modifier.fillMaxSize().background(
@@ -217,32 +220,41 @@ fun PlayerScreen(
                 Spacer(Modifier.weight(0.4f))
 
                 // Carátula en marco de vidrio (recorta las franjas negras de la miniatura de YouTube)
-                var swipeX by remember { mutableStateOf(0f) }
+                val swipe = remember { {A}core.Animatable(0f) }
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .graphicsLayer { translationX = swipeX; alpha = 1f - (kotlin.math.abs(swipeX) / 1600f).coerceIn(0f, 0.4f) }
+                        .graphicsLayer { translationX = swipe.value; alpha = 1f - (kotlin.math.abs(swipe.value) / 1600f).coerceIn(0f, 0.4f) }
                         .pointerInput(t.id) {
                             detectHorizontalDragGestures(
                                 onDragEnd = {
-                                    val dx = swipeX
-                                    swipeX = 0f
+                                    val dx = swipe.value
                                     if (dx < -size.width * 0.2f) vm.next() else if (dx > size.width * 0.2f) vm.prevTrack()
+                                    qScope.launch { swipe.animateTo(0f, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
                                 },
-                                onDragCancel = { swipeX = 0f },
-                            ) { change, dx -> change.consume(); swipeX += dx }
+                                onDragCancel = { qScope.launch { swipe.animateTo(0f, androidx.compose.animation.core.tween(300)) } },
+                            ) { change, dx -> change.consume(); qScope.launch { swipe.snapTo(swipe.value + dx * 0.8f) } }
                         }
                         .glass(RoundedCornerShape(30.dp), strength = 1.6f)
                         .padding(6.dp)
                         .clip(RoundedCornerShape(24.dp)),
                 ) {
-                    AsyncImage(
-                        model = t.thumbHq,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.34f; scaleY = 1.34f },
-                    )
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = t.thumbHq,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(520, delayMillis = 80)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.88f))
+                                .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(320)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(420), targetScale = 1.08f))
+                        },
+                        label = "cover",
+                    ) { url ->
+                        AsyncImage(
+                            model = url,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.34f; scaleY = 1.34f },
+                        )
+                    }
                 }
 
                 Spacer(Modifier.weight(0.4f))
@@ -276,10 +288,17 @@ fun PlayerScreen(
                 Modifier.fillMaxWidth().clickable { showArtist = true },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(t.title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(t.artist, fontSize = 15.sp, color = Pal.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                androidx.compose.animation.AnimatedContent(
+                    targetState = t.title to t.artist,
+                    transitionSpec = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(450, delayMillis = 120)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(250)) },
+                    modifier = Modifier.weight(1f),
+                    label = "titles",
+                ) { (title, artist) ->
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(artist, fontSize = 15.sp, color = Pal.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Icon(Icons.Rounded.ChevronRight, "Más del artista", tint = Pal.Dim, modifier = Modifier.size(28.dp))
             }
@@ -416,7 +435,7 @@ fun PlayerScreen(
                                 val v = tracker.calculateVelocity().y
                                 qScope.launch {
                                     val target = if (v < -800f) 1f else if (v > 800f) 0f else if (qFrac.value > 0.3f) 1f else 0f
-                                    qFrac.animateTo(target, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f))
+                                    qFrac.animateTo(target, queueAnim())
                                 }
                             },
                         )
