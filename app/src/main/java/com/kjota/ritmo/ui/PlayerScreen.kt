@@ -390,7 +390,6 @@ fun PlayerScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clickable { qScope.launch { qFrac.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f)) } }
                     .pointerInput(rootH) {
                         val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                         detectVerticalDragGestures(

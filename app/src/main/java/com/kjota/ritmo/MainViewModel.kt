@@ -105,7 +105,7 @@ private val generalPool = listOf(
     ShelfDef("Pop internacional", "pop internacional hits"),
 )
 
-val moodChips = listOf("Para ti", "Energía", "Relax", "Entrenar", "Fiesta", "Romance")
+val moodChips = listOf("Para ti", "Energía", "Relax", "Entrenar", "Fiesta", "Romance", "En ruta")
 
 private val moodPools: Map<Int, List<ShelfDef>> = mapOf(
     1 to listOf(
@@ -139,6 +139,16 @@ private val moodPools: Map<Int, List<ShelfDef>> = mapOf(
         ShelfDef("Salsa y bachata", "salsa bachata bailable"),
         ShelfDef("Éxitos para el carrete", "éxitos para carretear"),
         ShelfDef("Electrónica de fiesta", "house fiesta mix"),
+    ),
+    6 to listOf(
+        ShelfDef("En ruta: relajado", "música para manejar relajado carretera"),
+        ShelfDef("Clásicos para el camino", "road trip clásicos rock en español inglés"),
+        ShelfDef("Viaje largo", "música para viaje largo en auto playlist"),
+        ShelfDef("Rock de carretera", "rock para manejar carretera"),
+        ShelfDef("Pop para conducir", "pop para conducir éxitos"),
+        ShelfDef("Latino en la ruta", "música latina para viajar en carretera"),
+        ShelfDef("Oldies para manejar", "oldies 70s 80s 90s para manejar"),
+        ShelfDef("Chill drive", "chill drive night synthwave"),
     ),
     5 to listOf(
         ShelfDef("Baladas", "baladas románticas en español"),

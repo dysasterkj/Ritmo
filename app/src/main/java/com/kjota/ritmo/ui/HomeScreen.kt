@@ -77,13 +77,36 @@ fun HomeScreen(
     val mood by vm.mood.collectAsStateWithLifecycle()
     val upd by Updater.state.collectAsStateWithLifecycle()
 
+    val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    val pullPx = with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
     PullToRefreshBox(
         isRefreshing = loading,
         onRefresh = { vm.loadShelves(force = true) },
+        state = pullState,
         modifier = Modifier.statusBarsPadding(),
+        indicator = {
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(84.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val a = if (loading) 1f else pullState.distanceFraction.coerceIn(0f, 1f)
+                if (loading) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = Pal.Green, strokeWidth = 3.dp, modifier = Modifier.size(34.dp),
+                    )
+                } else if (pullState.distanceFraction > 0.02f) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        progress = { pullState.distanceFraction.coerceIn(0f, 1f) },
+                        color = Pal.Green, strokeWidth = 3.dp, modifier = Modifier.size(34.dp).graphicsLayer { alpha = a },
+                    )
+                }
+            }
+        },
     ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().graphicsLayer {
+            translationY = (if (loading) 1f else pullState.distanceFraction.coerceIn(0f, 1.2f)) * pullPx
+        },
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 190.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

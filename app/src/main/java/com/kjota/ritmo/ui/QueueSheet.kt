@@ -81,6 +81,14 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 
+/** Posiciones de reposo del panel: cerrado (0), a media altura y completo (1). */
+const val QUEUE_HALF = 0.6f
+fun queueSnap(v: Float, f: Float): Float = when {
+    v < -800f -> 1f
+    v > 800f -> if (f > QUEUE_HALF + 0.05f) QUEUE_HALF else 0f
+    else -> listOf(0f, QUEUE_HALF, 1f).minByOrNull { kotlin.math.abs(it - f) } ?: 0f
+}
+
 /** "A continuación" como en YouTube Music: panel que sube desde abajo siguiendo el dedo y se asienta con resorte. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -106,16 +114,20 @@ fun QueuePanel(
     val rowDp = 72.dp
     val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { rowDp.toPx() }
     val settle: (Float) -> Unit = { v ->
-        scope.launch {
-            val target = if (v > 800f) 0f else if (v < -800f) 1f else if (frac.value > 0.5f) 1f else 0f
-            frac.animateTo(target, spring(dampingRatio = 0.85f, stiffness = 420f))
-        }
+        scope.launch { frac.animateTo(queueSnap(v, frac.value), spring(dampingRatio = 0.85f, stiffness = 420f)) }
     }
     BackHandler(enabled = frac.value > 0.5f) { scope.launch { frac.animateTo(0f, spring(stiffness = 500f)) } }
     LaunchedEffect(Unit) { if (q.index > 0) listState.scrollToItem(q.index) }
 
     val conn = remember(heightPx) {
         object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < 0f && frac.value < 0.999f && heightPx > 0f) {
+                    scope.launch { frac.snapTo((frac.value - available.y / heightPx).coerceIn(0f, 1f)) }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (available.y > 0f && heightPx > 0f) {
                     scope.launch { frac.snapTo((frac.value - available.y / heightPx).coerceIn(0f, 1f)) }
