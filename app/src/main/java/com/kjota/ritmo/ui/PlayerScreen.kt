@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.DownloadDone
@@ -223,7 +224,7 @@ fun PlayerScreen(
                         .aspectRatio(1f)
                         .graphicsLayer { translationX = swipeX; alpha = 1f - (kotlin.math.abs(swipeX) / 1600f).coerceIn(0f, 0.4f) }
                         .pointerInput(t.id) {
-                            androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                            detectHorizontalDragGestures(
                                 onDragEnd = {
                                     val dx = swipeX
                                     swipeX = 0f
