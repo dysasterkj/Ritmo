@@ -43,7 +43,7 @@ import kotlin.math.sin
  * sonando el final de la anterior (baja el volumen). Es una mezcla con curva de potencia constante.
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : androidx.media3.session.MediaLibraryService() {
 
     companion object {
         private const val GRACE_MS = 3_000L
@@ -51,6 +51,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private var session: MediaSession? = null
+    private var lib: androidx.media3.session.MediaLibraryService.MediaLibrarySession? = null
     private lateinit var player: ExoPlayer
     private lateinit var tail: ExoPlayer
 
@@ -119,7 +120,11 @@ class PlaybackService : MediaSessionService() {
             }
         })
 
-        session = MediaSession.Builder(this, player).build()
+        lib = androidx.media3.session.MediaLibraryService.MediaLibrarySession.Builder(this, player, LibCallback()).build()
+        session = lib
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { refreshLayout() }
+        })
 
         // Como YouTube Music: al abrir (aunque la app se haya cerrado del todo) queda en la última canción, en pausa.
         restoreLastSession()
@@ -154,7 +159,18 @@ class PlaybackService : MediaSessionService() {
                 if (mainPlayer) 2_500 else 1_500,
             )
             .build()
-        return ExoPlayer.Builder(this)
+        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean,
+            ): androidx.media3.exoplayer.audio.AudioSink {
+                val b = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(false)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                if (mainPlayer) b.setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(LevelAnalyzer()))
+                return b.build()
+            }
+        }
+        return ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(resolving))
             .setLoadControl(load)
             .setAudioAttributes(
@@ -358,7 +374,150 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): androidx.media3.session.MediaLibraryService.MediaLibrarySession? = lib
+
+    // ------------------------------------------------------------------ Android Auto (explorador de música)
+
+    private val likeCmd = androidx.media3.session.SessionCommand("ritmo.like", android.os.Bundle.EMPTY)
+    private val browseCache = LinkedHashMap<String, List<com.kjota.ritmo.data.Track>>()
+    private var lastBrowse = ""
+
+    @Suppress("DEPRECATION")
+    private fun layout(): com.google.common.collect.ImmutableList<androidx.media3.session.CommandButton> {
+        val id = player.currentMediaItem?.mediaId
+        val liked = id != null && Library.isLiked(id)
+        return com.google.common.collect.ImmutableList.of(
+            androidx.media3.session.CommandButton.Builder()
+                .setDisplayName(if (liked) "Quitar de favoritas" else "Favorita")
+                .setIconResId(if (liked) com.kjota.ritmo.R.drawable.ic_w_heart_on else com.kjota.ritmo.R.drawable.ic_w_heart)
+                .setSessionCommand(likeCmd)
+                .build(),
+        )
+    }
+
+    private fun refreshLayout() {
+        try { lib?.setCustomLayout(layout()) } catch (_: Throwable) { }
+    }
+
+    private fun folder(id: String, title: String): MediaItem =
+        MediaItem.Builder().setMediaId(id).setMediaMetadata(
+            androidx.media3.common.MediaMetadata.Builder().setTitle(title)
+                .setIsBrowsable(true).setIsPlayable(false)
+                .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
+        ).build()
+
+    private fun playable(t: com.kjota.ritmo.data.Track): MediaItem {
+        val m = t.toMediaItem()
+        return m.buildUpon().setMediaMetadata(
+            m.mediaMetadata.buildUpon().setIsBrowsable(false).setIsPlayable(true)
+                .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC).build(),
+        ).build()
+    }
+
+    private fun tracksOf(parent: String): List<com.kjota.ritmo.data.Track> {
+        val st = Library.state.value
+        return when {
+            parent == "recent" -> st.recent
+            parent == "liked" -> st.liked
+            parent == "downloads" -> st.downloads
+            parent.startsWith("pl:") -> st.playlists.firstOrNull { it.id == parent.removePrefix("pl:") }?.tracks.orEmpty()
+            else -> emptyList()
+        }
+    }
+
+    private inner class LibCallback : androidx.media3.session.MediaLibraryService.MediaLibrarySession.Callback {
+        override fun onConnect(
+            session: MediaSession, controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(likeCmd).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(cmds)
+                .setCustomLayout(layout())
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession, controller: MediaSession.ControllerInfo,
+            customCommand: androidx.media3.session.SessionCommand, args: android.os.Bundle,
+        ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.SessionResult> {
+            if (customCommand.customAction == "ritmo.like") {
+                player.currentMediaItem?.let { Library.toggleLike(it.toTrack()) }
+                refreshLayout()
+            }
+            return com.google.common.util.concurrent.Futures.immediateFuture(
+                androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS),
+            )
+        }
+
+        override fun onGetLibraryRoot(
+            session: androidx.media3.session.MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo,
+            params: androidx.media3.session.MediaLibraryService.LibraryParams?,
+        ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.LibraryResult<MediaItem>> =
+            com.google.common.util.concurrent.Futures.immediateFuture(
+                androidx.media3.session.LibraryResult.ofItem(folder("root", "Ritmo"), params),
+            )
+
+        override fun onGetChildren(
+            session: androidx.media3.session.MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo,
+            parentId: String, page: Int, pageSize: Int,
+            params: androidx.media3.session.MediaLibraryService.LibraryParams?,
+        ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> {
+            val items: List<MediaItem> = when (parentId) {
+                "root" -> listOf(
+                    folder("recent", "Recientes"), folder("liked", "Favoritas"),
+                    folder("downloads", "Descargas"), folder("playlists", "Playlists"),
+                )
+                "playlists" -> Library.state.value.playlists.map { folder("pl:${it.id}", it.name) }
+                else -> {
+                    val tr = tracksOf(parentId)
+                    browseCache[parentId] = tr
+                    lastBrowse = parentId
+                    tr.map { playable(it) }
+                }
+            }
+            val size = if (pageSize <= 0) items.size else pageSize
+            val slice = items.drop(page * size).take(size)
+            return com.google.common.util.concurrent.Futures.immediateFuture(
+                androidx.media3.session.LibraryResult.ofItemList(com.google.common.collect.ImmutableList.copyOf(slice), params),
+            )
+        }
+
+        override fun onGetItem(
+            session: androidx.media3.session.MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.LibraryResult<MediaItem>> {
+            val t = (browseCache.values.flatten() + Library.state.value.recent + Library.state.value.liked).firstOrNull { it.id == mediaId }
+            val item = if (t != null) playable(t) else folder(mediaId, mediaId)
+            return com.google.common.util.concurrent.Futures.immediateFuture(androidx.media3.session.LibraryResult.ofItem(item, null))
+        }
+
+        override fun onSetMediaItems(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
+        ): com.google.common.util.concurrent.ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val first = mediaItems.firstOrNull()
+            if (mediaItems.size == 1 && first != null) {
+                // Elegir una canción en el auto: suena esa y sigue el resto de la lista que se estaba mirando.
+                val order = listOf(lastBrowse) + browseCache.keys.filter { it != lastBrowse }
+                for (k in order) {
+                    val list = browseCache[k] ?: continue
+                    val i = list.indexOfFirst { it.id == first.mediaId }
+                    if (i >= 0) {
+                        return com.google.common.util.concurrent.Futures.immediateFuture(
+                            MediaSession.MediaItemsWithStartPosition(list.map { it.toMediaItem() }, i, startPositionMs),
+                        )
+                    }
+                }
+            }
+            val full = mediaItems.map { mi ->
+                if (mi.localConfiguration != null) mi
+                else com.kjota.ritmo.data.Track(mi.mediaId, mi.mediaMetadata.title?.toString().orEmpty(), mi.mediaMetadata.artist?.toString().orEmpty(), 0).toMediaItem()
+            }
+            return com.google.common.util.concurrent.Futures.immediateFuture(
+                MediaSession.MediaItemsWithStartPosition(full, startIndex, startPositionMs),
+            )
+        }
+    }
 
     private val sessionFile get() = java.io.File(com.kjota.ritmo.data.Profiles.dir(this), "last_session.json")
 

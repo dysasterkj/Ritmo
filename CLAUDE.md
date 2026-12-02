@@ -78,3 +78,9 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Transiciones suaves: carátula (AnimatedContent zoom+fade), fondo (Crossfade), título, cola (`queueAnim()` tween 560 ms, no spring). Deslizar la carátula = siguiente/anterior.
 - Búsqueda (formato YouTube Music): "Búsquedas recientes" = fila horizontal de portadas cuadradas (últimas 10 canciones) + lista de textos buscados (icono reloj, flecha para rellenar). `data/SearchHistory.kt` guarda las últimas 10 canciones elegidas desde la búsqueda (miniaturas) en `search_tracks.json` por perfil; se muestran al escribir o con el campo vacío.
 - Pendiente: transmitir a Chromecast/Google TV (Google Cast: media3-cast + play-services-cast-framework).
+
+## Disco, onda, luces y Android Auto (dic 2026)
+- `player/AudioLevels.kt`: `LevelAnalyzer` (AudioProcessor pass-through en el ExoPlayer principal) mide graves/medios/agudos → `AudioLevels`. Sin micrófono ni FFT.
+- `ui/Visuals.kt`: `DiscCover` (carátula como CD que gira; arrastrar = DJ, busca hacia atrás/adelante, es seek, no scratch real; sin portada = CD clásico), `WaveBar` (progreso en ondas que reaccionan al audio), `AmbientLights` (modos Neutro → Chimenea → Fiesta, pref "ambient", colores de la portada vía `CoverPalette`), `skipSwipe` (deslizar fuera del disco = siguiente/anterior).
+- Transiciones: disco/mini/cola ligados a `closed` y `qFrac` (paralaje), spring críticamente amortiguado.
+- Android Auto: `PlaybackService` es `MediaLibraryService` (raíz Recientes/Favoritas/Descargas/Playlists, `onSetMediaItems` expande la lista que se mira, botón ❤ por comando `ritmo.like`). `res/xml/automotive_app_desc.xml` + meta-data `com.google.android.gms.car.application`. Al ser APK instalado a mano, Android Auto requiere "Fuentes desconocidas" (modo desarrollador). Sin probar en auto real.

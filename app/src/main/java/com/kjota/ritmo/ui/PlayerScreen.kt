@@ -98,6 +98,7 @@ fun PlayerScreen(
     onOpenEq: () -> Unit,
     onFullLyrics: () -> Unit,
     onVideoFull: () -> Unit,
+    collapse: () -> Float = { 0f },
 ) {
     val now by vm.now.collectAsStateWithLifecycle()
     val lib by vm.lib.collectAsStateWithLifecycle()
@@ -115,6 +116,12 @@ fun PlayerScreen(
         vm.openQueue.collect {
             qFrac.animateTo(1f, queueAnim())
         }
+    }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var ambient by remember { androidx.compose.runtime.mutableIntStateOf(com.kjota.ritmo.data.Prefs.getLong(ctx, "ambient", 0L).toInt()) }
+    var palette by remember { mutableStateOf(CoverPalette.fallback) }
+    LaunchedEffect(now.track?.id) {
+        now.track?.let { palette = CoverPalette.colors(ctx, it.thumbHq) }
     }
     val mixOn by vm.mixOn.collectAsStateWithLifecycle()
     val mixState by vm.mixBus.collectAsStateWithLifecycle()
@@ -148,6 +155,8 @@ fun PlayerScreen(
             )
         )
 
+        if (t != null) AmbientLights(ambient, palette)
+
         if (t == null) return@Box
 
         val liked = lib.liked.any { it.id == t.id }
@@ -163,6 +172,14 @@ fun PlayerScreen(
         Column(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    // Al subir "A continuación" el reproductor se aparta con un leve paralaje.
+                    val q = qFrac.value
+                    scaleX = 1f - 0.07f * q
+                    scaleY = 1f - 0.07f * q
+                    alpha = 1f - 0.55f * q
+                    translationY = -q * 24.dp.toPx()
+                }
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 8.dp),
@@ -182,16 +199,18 @@ fun PlayerScreen(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     ModeToggle(mode, onMode)
                 }
+                LightsButton(ambient) {
+                    ambient = (ambient + 1) % 3
+                    com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
+                }
                 if (mode == 1) {
-                    IconButton(onClick = onFullLyrics) {
+                    IconButton(onClick = onFullLyrics, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.Fullscreen, "Letra a pantalla completa", tint = Color.White)
                     }
                 } else if (mode == 2) {
-                    IconButton(onClick = onVideoFull) {
+                    IconButton(onClick = onVideoFull, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Rounded.Fullscreen, "Video a pantalla completa", tint = Color.White)
                     }
-                } else {
-                    Spacer(Modifier.size(48.dp))
                 }
             }
 
@@ -220,41 +239,49 @@ fun PlayerScreen(
                 Spacer(Modifier.weight(0.4f))
 
                 // Carátula en marco de vidrio (recorta las franjas negras de la miniatura de YouTube)
-                val swipe = remember { androidx.compose.animation.core.Animatable(0f) }
+                var swipeX by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                var boxPx by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .graphicsLayer { translationX = swipe.value; alpha = 1f - (kotlin.math.abs(swipe.value) / 1600f).coerceIn(0f, 0.4f) }
-                        .pointerInput(t.id) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    val dx = swipe.value
-                                    if (dx < -size.width * 0.2f) vm.next() else if (dx > size.width * 0.2f) vm.prevTrack()
-                                    qScope.launch { swipe.animateTo(0f, androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-                                },
-                                onDragCancel = { qScope.launch { swipe.animateTo(0f, androidx.compose.animation.core.tween(300)) } },
-                            ) { change, dx -> change.consume(); qScope.launch { swipe.snapTo(swipe.value + dx * 0.8f) } }
+                        .onSizeChanged { boxPx = it.width.toFloat() }
+                        .graphicsLayer {
+                            // Al minimizar, el disco viaja y se encoge hasta la carátula del mini reproductor (como YouTube Music).
+                            val c = collapse().coerceIn(0f, 1f)
+                            val e = c * c * (3f - 2f * c)
+                            val tx = 44.dp.toPx() - (24.dp.toPx() + boxPx / 2f)
+                            val ty = rootH * 0.38f + 150.dp.toPx()
+                            translationX = swipeX + tx * e
+                            translationY = -ty * e
+                            val target = (44.dp.toPx() / (0.86f * boxPx)).coerceIn(0.05f, 1f)
+                            val sc = 1f + (target - 1f) * e
+                            scaleX = sc; scaleY = sc
+                            alpha = 1f - (kotlin.math.abs(swipeX) / 1600f).coerceIn(0f, 0.4f)
                         }
-                        .glass(RoundedCornerShape(30.dp), strength = 1.6f)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(24.dp)),
+                        .skipSwipe(
+                            accept = { o -> kotlin.math.hypot(o.x - boxPx / 2f, o.y - boxPx / 2f) > boxPx * 0.43f },
+                            onDelta = { swipeX = it * 0.8f },
+                            onEnd = {
+                                qScope.launch {
+                                    androidx.compose.animation.core.animate(
+                                        swipeX, 0f,
+                                        animationSpec = androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                    ) { v, _ -> swipeX = v }
+                                }
+                            },
+                            onNext = { vm.next() },
+                            onPrev = { vm.prevTrack() },
+                        ),
                 ) {
-                    androidx.compose.animation.AnimatedContent(
-                        targetState = t.thumbHq,
-                        transitionSpec = {
-                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(520, delayMillis = 80)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.88f))
-                                .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(320)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(420), targetScale = 1.08f))
-                        },
-                        label = "cover",
-                    ) { url ->
-                        AsyncImage(
-                            model = url,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.34f; scaleY = 1.34f },
-                        )
-                    }
+                    DiscCover(
+                        thumb = t.thumbHq,
+                        playing = isPlayingNow,
+                        posMs = curPos,
+                        durMs = dur,
+                        onScrub = { vm.seekTo(it) },
+                        modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.86f),
+                    )
                 }
 
                 Spacer(Modifier.weight(0.4f))
@@ -285,7 +312,7 @@ fun PlayerScreen(
             }
 
             Row(
-                Modifier.fillMaxWidth().clickable { showArtist = true },
+                Modifier.fillMaxWidth().skipSwipe(onNext = { vm.next() }, onPrev = { vm.prevTrack() }).clickable { showArtist = true },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 androidx.compose.animation.AnimatedContent(
@@ -352,21 +379,17 @@ fun PlayerScreen(
             }
             Spacer(Modifier.height(4.dp))
 
-            Slider(
-                value = frac,
-                onValueChange = { drag = it },
-                onValueChangeFinished = {
+            WaveBar(
+                frac = frac,
+                playing = isPlayingNow,
+                onChange = { drag = it },
+                onDone = {
                     drag?.let { f ->
                         val ms = (f * dur).toLong()
                         if (vOn) video!!.seekTo(ms) else vm.seekTo(ms)
                     }
                     drag = null
                 },
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color.White,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.25f),
-                ),
             )
             Row(Modifier.fillMaxWidth()) {
                 Text(formatTime((shownMs / 1000).toInt()), fontSize = 12.sp, color = Pal.Dim, modifier = Modifier.weight(1f))

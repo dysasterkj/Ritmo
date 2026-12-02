@@ -166,7 +166,7 @@ fun RitmoRoot(vm: MainViewModel) {
         settle = scope.launch {
             animate(
                 initialValue = closed, targetValue = target, initialVelocity = velocity,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
+                animationSpec = spring(dampingRatio = 1f, stiffness = 260f),
             ) { v, _ -> closed = v.coerceIn(0f, 1f) }
         }
     }
@@ -216,7 +216,7 @@ fun RitmoRoot(vm: MainViewModel) {
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (now.track != null) MiniPlayer(vm) {
+                if (now.track != null) MiniPlayer(vm, miniAlpha = { ((closed - 0.5f) / 0.5f).coerceIn(0f, 1f) }) {
                     // Si el estado quedó "abierto" pero el panel está abajo, hay que volver a subirlo igual.
                     if (playerOpen) animateTo(0f) else playerOpen = true
                 }
@@ -298,6 +298,7 @@ fun RitmoRoot(vm: MainViewModel) {
                         onOpenEq = { eqOpen = true },
                         onFullLyrics = { lyricsFull = true },
                         onVideoFull = { videoFull = true },
+                        collapse = { closed },
                     )
                 }
             }
@@ -352,7 +353,7 @@ fun RitmoRoot(vm: MainViewModel) {
 }
 
 @Composable
-private fun MiniPlayer(vm: MainViewModel, onOpen: () -> Unit) {
+private fun MiniPlayer(vm: MainViewModel, miniAlpha: () -> Float = { 1f }, onOpen: () -> Unit) {
     val now by vm.now.collectAsStateWithLifecycle()
     val lib by vm.lib.collectAsStateWithLifecycle()
     val t = now.track ?: return
@@ -362,6 +363,7 @@ private fun MiniPlayer(vm: MainViewModel, onOpen: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = miniAlpha() }
             .glassBar(RoundedCornerShape(24.dp))
             .pointerInput(Unit) {
                 detectVerticalDragGestures { _, dy -> if (dy < -10f) onOpen() }
