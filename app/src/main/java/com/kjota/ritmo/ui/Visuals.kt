@@ -382,7 +382,7 @@ fun Modifier.skipSwipe(
     onEnd: () -> Unit = {},
     onNext: () -> Unit,
     onPrev: () -> Unit,
-): Modifier = androidx.compose.ui.composed {
+): Modifier = this.composed {
     val a by rememberUpdatedState(accept)
     val d by rememberUpdatedState(onDelta)
     val e by rememberUpdatedState(onEnd)
