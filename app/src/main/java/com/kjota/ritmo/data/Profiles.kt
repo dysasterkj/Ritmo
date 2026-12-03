@@ -66,7 +66,8 @@ object Profiles {
         if (id == "p0" || id == currentId(ctx)) return
         save(ctx, list(ctx).filterNot { it.id == id })
         File(ctx.applicationContext.filesDir, "profiles/$id").deleteRecursively()
-        removeAvatar(ctx, id)
+        avatarFile(ctx, id).delete()
+        sp(ctx).edit().remove("av_$id").apply()
     }
 
     /** Cambia de perfil y reinicia la app para cargar sus datos. */
@@ -104,5 +105,16 @@ object Profiles {
         true
     } catch (_: Throwable) { false }
 
-    fun removeAvatar(ctx: Context, id: String) { avatarFile(ctx, id).delete() }
+    fun removeAvatar(ctx: Context, id: String) {
+        avatarFile(ctx, id).delete()
+        if (avatarSpec(ctx, id) == "photo") setAvatarSpec(ctx, id, "letter")
+    }
+
+    /** Cómo se dibuja el perfil: "letter", "photo", "icon:<clave>" o "sym:<símbolo>". */
+    fun avatarSpec(ctx: Context, id: String): String =
+        sp(ctx).getString("av_$id", null) ?: if (avatarFile(ctx, id).exists()) "photo" else "letter"
+
+    fun setAvatarSpec(ctx: Context, id: String, spec: String) {
+        sp(ctx).edit().putString("av_$id", spec).apply()
+    }
 }

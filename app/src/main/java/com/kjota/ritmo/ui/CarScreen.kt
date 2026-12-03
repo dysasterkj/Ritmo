@@ -136,7 +136,8 @@ fun CarScreen(vm: MainViewModel) {
 
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val mh = this.maxHeight
-            val wide = maxWidth >= 560.dp
+            val mw = maxWidth
+            val wide = mw >= 560.dp
             var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
             val video = if (mode == 2) rememberVideoState(vm) else null
             val vOn = video != null
@@ -270,7 +271,7 @@ fun CarScreen(vm: MainViewModel) {
             if (wide) {
                 val cover = (mh - 32.dp).coerceAtLeast(120.dp)
                 Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    val leftW = if (mode == 2) maxWidth * 0.5f else cover
+                    val leftW = if (mode == 2) mw * 0.5f else cover
                     Box(Modifier.fillMaxHeight().width(leftW), contentAlignment = Alignment.Center) {
                         Media(leftW, cover)
                     }

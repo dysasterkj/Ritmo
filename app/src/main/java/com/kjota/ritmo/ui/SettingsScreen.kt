@@ -186,36 +186,18 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                     }
                 }
                 editing?.let { e ->
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = { editing = null },
-                        title = { Text("Editar perfil") },
-                        text = {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                ProfileFace(e, 84.dp, avV)
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Text("Cambiar foto", color = Pal.Green, fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.clickable { photo.launch("image/*") }.padding(6.dp))
-                                    Text("Quitar foto", color = Pal.Dim, fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.clickable { com.kjota.ritmo.data.Profiles.removeAvatar(pctx, e.id); avV++ }.padding(6.dp))
-                                }
-                                androidx.compose.material3.OutlinedTextField(
-                                    value = editName, onValueChange = { editName = it.take(20) }, singleLine = true, label = { Text("Nombre") },
-                                )
-                                if (e.id != "p0" && e.id != curId) {
-                                    Text("Eliminar perfil", color = Color(0xFFFF6B6B), fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.clickable {
-                                            com.kjota.ritmo.data.Profiles.delete(pctx, e.id); editing = null; refresh++
-                                        }.padding(6.dp))
-                                }
-                            }
-                        },
-                        confirmButton = {
-                            androidx.compose.material3.TextButton(onClick = {
-                                com.kjota.ritmo.data.Profiles.rename(pctx, e.id, editName); editing = null; refresh++
-                            }) { Text("Guardar") }
-                        },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = { editing = null }) { Text("Cerrar") } },
-                    )
+                    ProfileDialog(
+                        title = "Editar perfil", confirmText = "Guardar", profileId = e.id, initName = e.name,
+                        onDismiss = { editing = null },
+                        onDelete = if (e.id != "p0" && e.id != curId) ({
+                            com.kjota.ritmo.data.Profiles.delete(pctx, e.id); editing = null; refresh++
+                        }) else null,
+                    ) { n, spec, photo ->
+                        com.kjota.ritmo.data.Profiles.rename(pctx, e.id, n)
+                        if (photo != null) com.kjota.ritmo.data.Profiles.setAvatar(pctx, e.id, photo)
+                        com.kjota.ritmo.data.Profiles.setAvatarSpec(pctx, e.id, spec)
+                        editing = null; refresh++; avV++
+                    }
                 }
                 Text(
                     "Nuevo perfil",
@@ -226,24 +208,16 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 )
             }
             if (addOpen) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { addOpen = false },
-                    title = { Text("Nuevo perfil") },
-                    text = {
-                        androidx.compose.material3.OutlinedTextField(
-                            value = newName, onValueChange = { newName = it.take(20) }, singleLine = true,
-                            placeholder = { Text("Nombre") },
-                        )
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = {
-                            val p = com.kjota.ritmo.data.Profiles.add(pctx, newName)
-                            addOpen = false
-                            com.kjota.ritmo.data.Profiles.switchTo(pctx, p.id)
-                        }) { Text("Crear y cambiar") }
-                    },
-                    dismissButton = { androidx.compose.material3.TextButton(onClick = { addOpen = false }) { Text("Cancelar") } },
-                )
+                ProfileDialog(
+                    title = "Nuevo perfil", confirmText = "Crear y cambiar", profileId = null, initName = "",
+                    onDismiss = { addOpen = false },
+                ) { n, spec, photo ->
+                    val p = com.kjota.ritmo.data.Profiles.add(pctx, n)
+                    if (photo != null) com.kjota.ritmo.data.Profiles.setAvatar(pctx, p.id, photo)
+                    com.kjota.ritmo.data.Profiles.setAvatarSpec(pctx, p.id, spec)
+                    addOpen = false
+                    com.kjota.ritmo.data.Profiles.switchTo(pctx, p.id)
+                }
             }
         }
 

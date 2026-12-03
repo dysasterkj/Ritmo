@@ -1,5 +1,6 @@
 package com.kjota.ritmo.ui
 
+import androidx.compose.material.icons.rounded.Close
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -395,6 +396,9 @@ private fun MiniPlayer(vm: MainViewModel, miniAlpha: () -> Float = { 1f }, onOpe
             }
             IconButton(onClick = { vm.next() }) {
                 Icon(Icons.Rounded.SkipNext, "Siguiente", tint = Color.White)
+            }
+            IconButton(onClick = { vm.closePlayer() }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.Close, "Cerrar reproductor", tint = Pal.Dim, modifier = Modifier.size(20.dp))
             }
         }
         LinearProgressIndicator(

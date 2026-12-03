@@ -1007,6 +1007,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun pauseAudio() { controller?.pause() }
 
+    /** Cierra el reproductor: detiene la música y quita la canción actual y la cola. */
+    fun closePlayer() {
+        val c = controller ?: return
+        c.stop()
+        c.clearMediaItems()
+        try { sessionFile.delete() } catch (_: Throwable) { }
+        _now.value = NowPlaying()
+    }
+
     fun prevTrack() { controller?.seekToPreviousMediaItem() }
 
     /** Al cerrar el video, el audio sigue desde donde quedó el video (si es la misma canción). */
