@@ -111,5 +111,6 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Video descargable aparte del audio: `Downloads.enqueueVideo` (cola/progreso propios: `videoProgress`, `videoDone`) → `DownloadService.downloadVideo` (yt-dlp + ffmpeg, mp4 a la calidad de Ajustes → Video) → `PublicFiles.save` a Películas/Ritmo (MediaStore). Chip "Descargar video" en modo Video. Se agregó la dependencia `youtubedl-android:ffmpeg` (init en `Engine`).
 - `data/PublicFiles.kt`: copias públicas (Música/Ritmo, Películas/Ritmo) y `openFolder` (explorador de archivos). Ajustes → Almacenamiento: copiar canciones y abrir carpetas. El audio original sigue privado en `filesDir/music`.
 - Respaldo: `Backup.describe` da ruta legible (nombre real, no el id del selector) y carpeta; botón "Abrir carpeta del respaldo".
+- Modo auto: `CarScreen` tiene selector carátula/letra/video (`ModeToggle`, estado local `mode`; video con `rememberVideoState`, play/seek van al video) y carátula redonda `DiscCover` que gira.
 - Tocar el logo de Inicio también llama `vm.playRandom()` (canción al azar de favoritas/descargas/recientes/Inicio).
 - Descargadas (LibraryScreen): icono de carpeta con menú: abrir carpeta de música (copia lo nuevo a Música/Ritmo y la abre) o de videos.

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
@@ -136,9 +137,14 @@ fun CarScreen(vm: MainViewModel) {
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val mh = this.maxHeight
             val wide = maxWidth >= 560.dp
-            val dur = now.durationMs.coerceAtLeast(1L)
-            val frac = drag ?: (now.positionMs.toFloat() / dur).coerceIn(0f, 1f)
-            val shown = if (drag != null) (drag!! * dur).toLong() else now.positionMs
+            var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+            val video = if (mode == 2) rememberVideoState(vm) else null
+            val vOn = video != null
+            val dur = (if (vOn && video!!.dur > 0) video.dur else now.durationMs).coerceAtLeast(1L)
+            val curPos = if (vOn) video!!.pos else now.positionMs
+            val playingNow = if (vOn) video!!.playing else now.isPlaying
+            val frac = drag ?: (curPos.toFloat() / dur).coerceIn(0f, 1f)
+            val shown = if (drag != null) (drag!! * dur).toLong() else curPos
             val liked = t != null && lib.liked.any { it.id == t.id }
 
             @Composable
@@ -164,7 +170,7 @@ fun CarScreen(vm: MainViewModel) {
                         modifier = Modifier.height(if (mh < 460.dp) 24.dp else 48.dp),
                         value = frac,
                         onValueChange = { drag = it },
-                        onValueChangeFinished = { drag?.let { vm.seekTo((it * dur).toLong()) }; drag = null },
+                        onValueChangeFinished = { drag?.let { f -> val ms = (f * dur).toLong(); if (vOn) video!!.seekTo(ms) else vm.seekTo(ms) }; drag = null },
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White, activeTrackColor = Color.White,
                             inactiveTrackColor = Color.White.copy(alpha = 0.25f),
@@ -188,15 +194,15 @@ fun CarScreen(vm: MainViewModel) {
                 ) {
                     CarBtn(Icons.Rounded.SkipPrevious, "Anterior", side) { vm.previous() }
                     Box(
-                        Modifier.size(big).clip(CircleShape).background(Color.White).clickable { vm.togglePlay() },
+                        Modifier.size(big).clip(CircleShape).background(Color.White).clickable { if (vOn) video!!.togglePlay() else vm.togglePlay() },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (now.buffering && !now.isPlaying) {
                             CircularProgressIndicator(color = Color.Black, strokeWidth = 3.5.dp, modifier = Modifier.size(40.dp))
                         } else {
                             Icon(
-                                if (now.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                if (now.isPlaying) "Pausa" else "Reproducir",
+                                if (playingNow) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                if (playingNow) "Pausa" else "Reproducir",
                                 tint = Color.Black, modifier = Modifier.size(big * 0.58f),
                             )
                         }
@@ -239,19 +245,41 @@ fun CarScreen(vm: MainViewModel) {
                 }
             }
 
+            @Composable
+            fun Media(w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp) {
+                if (t == null) return
+                when (mode) {
+                    1 -> LyricsPanel(vm, t, now.positionMs, Modifier.width(w).height(h))
+                    2 -> {
+                        val vw = minOf(w, h * (16f / 9f))
+                        Box(Modifier.width(vw)) { if (video != null) VideoInline(vm, video, onFullscreen = {}) }
+                    }
+                    else -> {
+                        // Carátula redonda que gira, igual que en el reproductor
+                        val side = minOf(w, h)
+                        Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+                            DiscCover(
+                                thumb = t.thumbHq, playing = now.isPlaying, posMs = now.positionMs, durMs = now.durationMs,
+                                onScrub = { vm.seekTo(it) }, modifier = Modifier.fillMaxWidth(0.94f),
+                            )
+                        }
+                    }
+                }
+            }
+
             if (wide) {
                 val cover = (mh - 32.dp).coerceAtLeast(120.dp)
                 Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        if (t != null) {
-                            Cover(t.thumbHq, Modifier.size(cover).glass(RoundedCornerShape(22.dp), strength = 1.6f), 22)
-                        }
+                    val leftW = if (mode == 2) maxWidth * 0.5f else cover
+                    Box(Modifier.fillMaxHeight().width(leftW), contentAlignment = Alignment.Center) {
+                        Media(leftW, cover)
                     }
                     Column(
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
                         Spacer(Modifier.height(40.dp))
+                        ModeToggle(mode) { mode = it }
                         Info()
                         Progress()
                         Controls()
@@ -268,13 +296,14 @@ fun CarScreen(vm: MainViewModel) {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     // Título a la izquierda; los botones Waze/Salir quedan arriba a la derecha
-                    Box(Modifier.fillMaxWidth().padding(end = 150.dp).height(46.dp), contentAlignment = Alignment.CenterStart) { Info() }
+                    // Selector audio / letra / video a la izquierda; Waze y Salir quedan a la derecha
+                    Box(Modifier.fillMaxWidth().padding(end = 150.dp).height(46.dp), contentAlignment = Alignment.CenterStart) {
+                        ModeToggle(mode) { mode = it }
+                    }
+                    Info()
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (t != null) {
-                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                val side = minOf(maxWidth, maxHeight).coerceAtLeast(48.dp)
-                                Cover(t.thumbHq, Modifier.size(side).glass(RoundedCornerShape(18.dp), strength = 1.6f), 18)
-                            }
+                        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Media(maxWidth, maxHeight.coerceAtLeast(48.dp))
                         }
                     }
                     Progress()
@@ -286,15 +315,15 @@ fun CarScreen(vm: MainViewModel) {
                         if (t != null) CarBtn(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorita", sideBtn * 0.8f) { vm.toggleLike(t) }
                         CarBtn(Icons.Rounded.SkipPrevious, "Anterior", sideBtn) { vm.previous() }
                         Box(
-                            Modifier.size(big).clip(CircleShape).background(Color.White).clickable { vm.togglePlay() },
+                            Modifier.size(big).clip(CircleShape).background(Color.White).clickable { if (vOn) video!!.togglePlay() else vm.togglePlay() },
                             contentAlignment = Alignment.Center,
                         ) {
                             if (now.buffering && !now.isPlaying) {
                                 CircularProgressIndicator(color = Color.Black, strokeWidth = 3.dp, modifier = Modifier.size(big * 0.5f))
                             } else {
                                 Icon(
-                                    if (now.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    if (now.isPlaying) "Pausa" else "Reproducir",
+                                    if (playingNow) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    if (playingNow) "Pausa" else "Reproducir",
                                     tint = Color.Black, modifier = Modifier.size(big * 0.58f),
                                 )
                             }
