@@ -188,7 +188,7 @@ fun CarScreen(vm: MainViewModel) {
 
             @Composable
             fun Controls() {
-                val big = (mh * 0.24f).coerceIn(64.dp, 100.dp)
+                val big = (mh * 0.2f).coerceIn(56.dp, 88.dp)
                 val side = big * 0.72f
                 Row(
                     Modifier.fillMaxWidth(),
@@ -281,7 +281,7 @@ fun CarScreen(vm: MainViewModel) {
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                     ) {
-                        Spacer(Modifier.height(40.dp))
+                        Spacer(Modifier.height(if (mh < 420.dp) 20.dp else 40.dp))
                         ModeToggle(mode) { mode = it }
                         Info()
                         Progress()
@@ -292,6 +292,11 @@ fun CarScreen(vm: MainViewModel) {
             } else {
                 // Ventana chica (pantalla dividida): todo cabe sin scroll. La carátula usa el espacio que sobra.
                 val tight = mh < 460.dp
+                val stack = mw < 460.dp
+                val multi = ctx.findActivity()?.isInMultiWindowMode == true
+                // Ancho que ocupan los botones de arriba a la derecha (para no taparse con el selector)
+                val nBtns = 2 + (if (!multi) 1 else 0) + (if (!CarSplitService.enabled) 1 else 0)
+                val topBtnsW = (40 + nBtns * 60 + 20).dp
                 val big = (mh * 0.15f).coerceIn(44.dp, 72.dp)
                 val sideBtn = big * 0.78f
                 Column(
@@ -300,8 +305,16 @@ fun CarScreen(vm: MainViewModel) {
                 ) {
                     // Título a la izquierda; los botones Waze/Salir quedan arriba a la derecha
                     // Selector audio / letra / video a la izquierda; Waze y Salir quedan a la derecha
-                    Box(Modifier.fillMaxWidth().padding(end = 150.dp).height(46.dp), contentAlignment = Alignment.CenterStart) {
-                        ModeToggle(mode) { mode = it }
+                    if (stack) {
+                        // Vertical: los botones van solos arriba y el selector queda debajo, sin tapar nada
+                        Spacer(Modifier.height(64.dp))
+                        Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.CenterStart) {
+                            ModeToggle(mode) { mode = it }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxWidth().padding(end = topBtnsW).height(46.dp), contentAlignment = Alignment.CenterStart) {
+                            ModeToggle(mode) { mode = it }
+                        }
                     }
                     Info()
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -337,7 +350,10 @@ fun CarScreen(vm: MainViewModel) {
                             "Repetir", sideBtn * 0.8f,
                         ) { vm.cycleRepeat() }
                     }
-                    if (!tight) Quick()
+                    if (!tight && !stack) Quick()
+                    if (stack && t != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        CarChip(Icons.Rounded.Shuffle, "Aleatorio", now.shuffle) { vm.toggleShuffle() }
+                    }
                 }
             }
 
@@ -350,7 +366,8 @@ fun CarScreen(vm: MainViewModel) {
                     ambient = (ambient + 1) % 3
                     com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
                 }
-                CarRound(Icons.Rounded.ScreenRotation, if (vertical) "Poner horizontal" else "Poner vertical") {
+                // En pantalla dividida Android no permite girar, así que el botón solo aparece a pantalla completa
+                if (ctx.findActivity()?.isInMultiWindowMode != true) CarRound(Icons.Rounded.ScreenRotation, if (vertical) "Poner horizontal" else "Poner vertical") {
                     vertical = !vertical
                     com.kjota.ritmo.data.Prefs.putLong(ctx, "car_vertical", if (vertical) 1L else 0L)
                 }
