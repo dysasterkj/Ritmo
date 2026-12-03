@@ -130,7 +130,7 @@ fun TrackRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .tvClickable(RoundedCornerShape(16.dp), onClick)
+            .tvClickable(RoundedCornerShape(16.dp), onClick = onClick)
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

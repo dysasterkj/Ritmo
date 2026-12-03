@@ -467,7 +467,7 @@ private fun QuickTile(
     Row(
         modifier = modifier
             .glass(RoundedCornerShape(14.dp))
-            .tvClickable(RoundedCornerShape(14.dp), onClick),
+            .tvClickable(RoundedCornerShape(14.dp), onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()

@@ -299,7 +299,7 @@ private fun TvNowBar(vm: MainViewModel, t: Track, modifier: Modifier, onOpen: ()
         modifier
             .width(440.dp)
             .glass(RoundedCornerShape(20.dp), strength = 1.8f)
-            .tvClickable(RoundedCornerShape(20.dp), onOpen)
+            .tvClickable(RoundedCornerShape(20.dp), onClick = onOpen)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -325,7 +325,7 @@ private fun TvChip(text: String, selected: Boolean = false, onClick: () -> Unit)
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .then(if (selected) Modifier.background(Pal.Green) else Modifier.background(Color.White.copy(alpha = 0.14f)))
-            .tvClickable(RoundedCornerShape(50), onClick)
+            .tvClickable(RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
     )
 }

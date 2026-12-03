@@ -45,7 +45,6 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
     val lib by vm.lib.collectAsStateWithLifecycle()
     val mixOn by vm.mixOn.collectAsStateWithLifecycle()
     val carOn by vm.carMode.collectAsStateWithLifecycle()
-    val autoDlOn by vm.autoDl.collectAsStateWithLifecycle()
     val mixSec by vm.mixSec.collectAsStateWithLifecycle()
     val curve by vm.mixCurve.collectAsStateWithLifecycle()
     val eqOn by vm.eqOn.collectAsStateWithLifecycle()
@@ -114,22 +113,17 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
             }
         }
 
-        SettingsCard("Descarga automática", "Guarda en modo offline tus Favoritas (❤) y lo último que escuchas, solo con Wi-Fi y hasta 150 canciones, para que suenen al instante y sin gastar datos.") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Descargar automáticamente", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Switch(checked = autoDlOn, onCheckedChange = { vm.setAutoDl(it) }, colors = switchColors())
-            }
-        }
-
         val thumbDlOn by vm.thumbDl.collectAsStateWithLifecycle()
         SettingsCard(
-            "Descargar mis Me gusta (👍)",
-            "Cada vez que le das 👍 a una canción, se descarga sola en modo offline: queda guardada dentro de la app (privada, no se ve en el explorador de archivos) y suena sin internet. " +
-                "Al activarlo también baja las que ya tenías con 👍. No es lo mismo que Favoritas: el 👍 solo mejora tus recomendaciones y el ❤ las guarda en Favoritas. " +
-                "Las canciones descargadas ocupan espacio; las ves y borras en Almacenamiento.",
+            "Descargar al dar Me gusta (👍)",
+            "Es la única descarga automática de la app. Si la activas, cada canción a la que le des 👍 se descarga sola en modo offline: " +
+                "queda guardada dentro de la app (privada, sin verse en el explorador de archivos) y suena sin internet. " +
+                "Al activarla también baja las que ya tenías con 👍.\n\n" +
+                "Si la dejas apagada, el 👍 solo sirve para mejorar tus recomendaciones y no descarga nada. " +
+                "El ❤ (Favoritas) nunca descarga: solo guarda la canción en tu lista.",
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Descargar al dar 👍", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("Descargar mis 👍 (offline)", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Switch(checked = thumbDlOn, onCheckedChange = { vm.setThumbDl(it) }, colors = switchColors())
             }
         }
@@ -490,7 +484,7 @@ private fun GreenPill(text: String, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(Pal.Green)
-            .tvClickable(RoundedCornerShape(50), onClick)
+            .tvClickable(RoundedCornerShape(50), onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
     )
 }

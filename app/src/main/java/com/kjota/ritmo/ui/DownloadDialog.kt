@@ -126,6 +126,25 @@ private enum class Dest { OFFLINE, LOCAL, BOTH }
 /** Diálogo "Descargar": Audio/Video, Offline / Local / Ambos y, para Local, formato y calidad. */
 @Composable
 fun DownloadHost(vm: MainViewModel) {
+    val thumbAsk by vm.thumbAsk.collectAsStateWithLifecycle()
+    if (thumbAsk) {
+        GlassDialog({ vm.answerThumbAsk(false) }) {
+            Text("¿Descargar tus Me gusta?", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            Box(Modifier.size(8.dp))
+            Text(
+                "Puedo guardar cada canción a la que le des 👍 en modo offline, dentro de la app, para que suene sin internet. " +
+                    "Si prefieres no descargar, el 👍 solo ayudará a mejorar tus recomendaciones. " +
+                    "Lo puedes cambiar cuando quieras en Ajustes.",
+                color = Color(0xCCFFFFFF), fontSize = 14.sp, lineHeight = 20.sp,
+            )
+            Box(Modifier.size(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                GlassGhost("No, solo Me gusta") { vm.answerThumbAsk(false) }
+                Box(Modifier.size(8.dp))
+                GlassPrimary("Sí, descargar") { vm.answerThumbAsk(true) }
+            }
+        }
+    }
     val ask by vm.downloadAsk.collectAsStateWithLifecycle()
     val a = ask ?: return
     val n = a.tracks.size
