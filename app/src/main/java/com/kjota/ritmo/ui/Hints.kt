@@ -4,6 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.composed
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,4 +130,41 @@ fun Icon(
     val h = LocalHint.current
     SideEffect { if (h != null && !contentDescription.isNullOrBlank()) h.text = contentDescription }
     androidx.compose.material3.Icon(painter, contentDescription, modifier, tint)
+}
+
+/** Etiqueta flotante global (para botones que no son IconButton): se muestra con `Tip.show` y la pinta [TipHost]. */
+object Tip {
+    val text = androidx.compose.runtime.mutableStateOf<String?>(null)
+    fun show(t: String) { text.value = t }
+}
+
+@Composable
+fun TipHost() {
+    val t = Tip.text.value
+    LaunchedEffect(t) { if (t != null) { delay(1700); if (Tip.text.value == t) Tip.text.value = null } }
+    Box(Modifier.androidx_fill().androidx_navPad(), contentAlignment = Alignment.BottomCenter) {
+        if (t != null) {
+            Text(
+                t, color = Color.White, fontSize = 13.sp,
+                modifier = Modifier
+                    .padding(bottom = 150.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xF0151A22))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+private fun Modifier.androidx_fill(): Modifier = this.then(Modifier.fillMaxSize())
+private fun Modifier.androidx_navPad(): Modifier = this.then(Modifier.navigationBarsPadding())
+
+/** Como clickable, pero al dejar presionado muestra [tip] (qué hace el botón). */
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.tipClickable(tip: String, onClick: () -> Unit): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
+    this.combinedClickable(
+        onClick = onClick,
+        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); Tip.show(tip) },
+    )
 }

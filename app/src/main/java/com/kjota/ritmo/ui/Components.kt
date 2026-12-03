@@ -264,13 +264,13 @@ fun GradientIcon(
 }
 
 @Composable
-fun RoundPlay(onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 56, content: @Composable () -> Unit) {
+fun RoundPlay(onClick: () -> Unit, modifier: Modifier = Modifier, size: Int = 56, tip: String = "Reproducir", content: @Composable () -> Unit) {
     Box(
         modifier = modifier
             .size(size.dp)
             .clip(CircleShape)
             .background(Pal.Green)
-            .clickable(onClick = onClick),
+            .tipClickable(tip, onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

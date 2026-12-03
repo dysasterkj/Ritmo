@@ -868,10 +868,22 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------------ Biblioteca
 
     /** 👍 Me gusta: solo afina las recomendaciones (no va a Favoritas ni se descarga sola). */
+    private val _thumbAsk = MutableStateFlow(false)
+    /** true = preguntar si quiere descargar sus Me gusta (solo la primera vez que da 👍 con la opción apagada). */
+    val thumbAsk: StateFlow<Boolean> = _thumbAsk.asStateFlow()
+    fun answerThumbAsk(enable: Boolean) {
+        _thumbAsk.value = false
+        if (enable) setThumbDl(true)
+    }
+
     fun toggleThumb(t: Track) {
         Library.toggleThumb(t)
-        if (_thumbDl.value && Library.isThumbed(t.id) && Library.localFile(t.id) == null) {
-            if (Downloads.enqueue(app, t) > 0) _messages.tryEmit("Descargando tu Me gusta (offline)…")
+        if (!Library.isThumbed(t.id)) return
+        if (_thumbDl.value) {
+            if (Library.localFile(t.id) == null && Downloads.enqueue(app, t) > 0) _messages.tryEmit("Descargando tu Me gusta (offline)…")
+        } else if (Prefs.getLong(app, "thumb_dl_asked", 0L) == 0L) {
+            Prefs.putLong(app, "thumb_dl_asked", 1L)
+            _thumbAsk.value = true
         }
     }
 
@@ -879,7 +891,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun toggleLike(t: Track) {
         Library.toggleLike(t)
         com.kjota.ritmo.widget.WidgetUpdater.refresh(app)
-        autoDownload()
     }
 
     fun setAutoDl(on: Boolean) {

@@ -455,7 +455,7 @@ fun PlayerScreen(
                         .size(if (compact) 48.dp else 72.dp)
                         .clip(CircleShape)
                         .background(Color.White)
-                        .clickable { if (vOn) video!!.togglePlay() else vm.togglePlay() },
+                        .tipClickable(if (isPlayingNow) "Pausa" else "Reproducir") { if (vOn) video!!.togglePlay() else vm.togglePlay() },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isBufferingNow && !isPlayingNow) {
@@ -565,7 +565,7 @@ internal fun ModeToggle(mode: Int, onMode: (Int) -> Unit) {
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (sel) Color.White.copy(alpha = 0.92f) else Color.Transparent)
-                    .tvClickable(RoundedCornerShape(50)) { onMode(i) }
+                    .tvClickable(RoundedCornerShape(50), tip = label) { onMode(i) }
                     .padding(horizontal = 18.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {

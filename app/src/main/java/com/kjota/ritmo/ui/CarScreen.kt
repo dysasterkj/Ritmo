@@ -360,6 +360,7 @@ fun CarScreen(vm: MainViewModel) {
             if (lyricsFull) LyricsFullScreen(vm, onClose = { lyricsFull = false })
             if (videoFull && video != null) VideoFullScreen(vm, video, onClose = { videoFull = false })
             DownloadHost(vm)
+            TipHost()
         }
     }
 }
@@ -369,7 +370,7 @@ private fun Modifier.androidxBlur(): Modifier = this.then(Modifier.blur(70.dp))
 @Composable
 private fun CarRound(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(46.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onClick),
+        Modifier.size(46.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).tipClickable(label, onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp)) }
 }
@@ -377,7 +378,7 @@ private fun CarRound(icon: ImageVector, label: String, onClick: () -> Unit) {
 @Composable
 private fun CarBtn(icon: ImageVector, label: String, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable(onClick = onClick),
+        Modifier.size(size).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).tipClickable(label, onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, label, tint = Color.White, modifier = Modifier.size(size * 0.55f))

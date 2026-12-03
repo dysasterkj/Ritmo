@@ -449,7 +449,7 @@ private fun MixHero(tracks: List<Track>, onPlay: () -> Unit) {
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(Pal.Green)
-                .clickable(onClick = onPlay),
+                .tipClickable("Reproducir mix", onPlay),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.PlayArrow, "Reproducir mix", tint = Color(0xFF00210B), modifier = Modifier.size(30.dp))

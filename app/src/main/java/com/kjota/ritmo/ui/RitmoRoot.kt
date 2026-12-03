@@ -311,6 +311,7 @@ fun RitmoRoot(vm: MainViewModel) {
             }
 
             DownloadHost(vm)
+            TipHost()
             if (lyricsFull) LyricsFullScreen(vm, onClose = { lyricsFull = false })
             if (videoFull && video != null) VideoFullScreen(vm, video, onClose = { videoFull = false })
 

@@ -536,7 +536,7 @@ fun VideoFullScreen(
 
 @Composable
 private fun FsBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    Box(Modifier.size(size + 22.dp).clip(CircleShape).tvClickable(CircleShape, onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size + 22.dp).clip(CircleShape).tvClickable(CircleShape, tip = desc, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, desc, tint = Color.White, modifier = Modifier.size(size))
     }
 }

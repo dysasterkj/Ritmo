@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -73,7 +74,9 @@ fun SystemUi(hideBars: Boolean, landscape: Boolean) {
 }
 
 /** Como clickable, pero con un borde blanco visible cuando se navega con el control remoto (TV). */
-fun Modifier.tvClickable(shape: Shape = RoundedCornerShape(16.dp), onClick: () -> Unit): Modifier = composed {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun Modifier.tvClickable(shape: Shape = RoundedCornerShape(16.dp), tip: String? = null, onClick: () -> Unit): Modifier = composed {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var focused by remember { mutableStateOf(false) }
     val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.08f else 1f, label = "tvFocusScale")
     this
@@ -86,7 +89,10 @@ fun Modifier.tvClickable(shape: Shape = RoundedCornerShape(16.dp), onClick: () -
                 .border(2.dp, Color.White, shape)
             else Modifier
         )
-        .clickable(onClick = onClick)
+        .combinedClickable(
+            onClick = onClick,
+            onLongClick = if (tip != null) ({ haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); Tip.show(tip) }) else null,
+        )
 }
 
 /** True cuando la app corre en una Android TV / Google TV. */
