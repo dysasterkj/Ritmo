@@ -6,8 +6,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.kjota.ritmo.data.Track
 
-fun Track.toMediaItem(): MediaItem =
-    MediaItem.Builder()
+fun Track.toMediaItem(): MediaItem {
+    com.kjota.ritmo.engine.YouTube.note(this) // así se sabe el título para buscar la versión de audio
+    return MediaItem.Builder()
         .setMediaId(id)
         .setUri("ritmo:$id")
         .setMediaMetadata(
@@ -19,6 +20,7 @@ fun Track.toMediaItem(): MediaItem =
                 .build()
         )
         .build()
+}
 
 fun MediaItem.toTrack(): Track =
     Track(

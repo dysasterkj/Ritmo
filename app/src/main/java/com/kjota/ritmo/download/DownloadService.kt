@@ -65,9 +65,10 @@ class DownloadService : Service() {
         try {
             Engine.awaitReady()
             notify("Descargando: ${t.title}")
-            val req = YoutubeDLRequest("https://www.youtube.com/watch?v=${t.id}")
+            // Siempre la versión de audio de estudio (sin intro ni silencios del video oficial)
+            val req = YoutubeDLRequest("https://www.youtube.com/watch?v=${com.kjota.ritmo.engine.YouTube.audioTwin(t.id)}")
             req.addOption("-f", "bestaudio/best")
-            req.addOption("-o", Library.musicDir().absolutePath + "/%(id)s.%(ext)s")
+            req.addOption("-o", Library.musicDir().absolutePath + "/${t.id}.%(ext)s")
             req.addOption("--no-playlist")
             req.addOption("--no-mtime")
             req.addOption("--newline")
@@ -95,7 +96,8 @@ class DownloadService : Service() {
         try {
             Engine.awaitReady()
             notify((if (o.video) "Descargando video: " else "Descargando audio: ") + t.title)
-            val req = YoutubeDLRequest("https://www.youtube.com/watch?v=${t.id}")
+            val srcId = if (o.video) t.id else com.kjota.ritmo.engine.YouTube.audioTwin(t.id)
+            val req = YoutubeDLRequest("https://www.youtube.com/watch?v=$srcId")
             if (o.video) {
                 val h = if (o.quality > 0) o.quality else if (o.quality < 0) com.kjota.ritmo.data.Prefs.getLong(this, "video_h", 1080L).toInt() else 4320
                 val fmt = when (o.format) {
@@ -111,7 +113,7 @@ class DownloadService : Service() {
                 req.addOption("--audio-format", o.format)
                 if (o.quality > 0 && o.format != "wav") req.addOption("--audio-quality", "${o.quality}K")
             }
-            req.addOption("-o", dir.absolutePath + "/%(id)s.%(ext)s")
+            req.addOption("-o", dir.absolutePath + "/${t.id}.%(ext)s")
             req.addOption("--no-playlist")
             req.addOption("--no-mtime")
             req.addOption("--newline")

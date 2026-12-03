@@ -185,16 +185,20 @@ object YouTube {
     private val metaMap = ConcurrentHashMap<String, Track>()
     private val twins = ConcurrentHashMap<String, String>()
     private val videoWords = Regex(
-        "official (music )?video|video oficial|videoclip|clip oficial|music video|\\(video\\)|\\[video\\]|\\blive\\b|en vivo|visuali[sz]er",
+        "official|oficial|video|vídeo|videoclip|clip|lyric|letra|visuali[sz]er|\\blive\\b|en vivo|\\baudio\\b|vevo|\\bhd\\b|\\b4k\\b|remaster",
         RegexOption.IGNORE_CASE,
     )
+
+    /** Registra los datos de una canción (el título hace falta para encontrar su versión de audio). */
+    fun note(t: Track) { metaMap.putIfAbsent(t.id, t) }
     private val tidy = Regex("[^\\p{L}\\p{N}]+")
 
     /** Id a reproducir en modo audio: el mismo, o el de la versión de estudio si el original es un video. */
     fun audioTwin(id: String): String {
         twins[id]?.let { return it }
         val t = metaMap[id] ?: return id
-        if (!videoWords.containsMatchIn(t.title)) { twins[id] = id; return id }
+        // Parece subida de video (título "Artista - Canción", "Official…", "Lyric Video", etc.): se busca su versión de estudio
+        if (!videoWords.containsMatchIn(t.title) && !t.title.contains(" - ") && !t.title.contains("|")) { twins[id] = id; return id }
         val (artist, title) = com.kjota.ritmo.engine.Lyrics.guessArtistAndTitle(t)
         var found = id
         try {
@@ -203,16 +207,25 @@ object YouTube {
                 flatList("https://www.youtube.com/results?search_query=$q+topic", 12)
             }
             val want = title.lowercase().replace(tidy, "")
-            for (e in entries) {
-                val cid = e.optString("id")
-                if (cid.length != 11 || cid == id) continue
-                val ch = e.optString("channel").ifBlank { e.optString("uploader") }
-                if (!ch.endsWith(" - Topic")) continue
-                val ct = e.optString("title").lowercase().replace(tidy, "")
-                val d = e.optDouble("duration", 0.0)
-                val okDur = t.durationSec <= 0 || d <= 0 || kotlin.math.abs(d - t.durationSec) <= 75
-                if (okDur && ct.isNotEmpty() && (ct.contains(want) || want.contains(ct))) { found = cid; break }
+            // 1º canal "- Topic" (audio de estudio); 2º "Official Audio" del propio artista
+            fun pick(topicOnly: Boolean): String? {
+                for (e in entries) {
+                    val cid = e.optString("id")
+                    if (cid.length != 11 || cid == id) continue
+                    val ch = e.optString("channel").ifBlank { e.optString("uploader") }
+                    val rawTitle = e.optString("title")
+                    val isTopic = ch.endsWith(" - Topic")
+                    if (topicOnly && !isTopic) continue
+                    if (!topicOnly && (isTopic || !Regex("\\b(official )?audio\\b|audio oficial", RegexOption.IGNORE_CASE).containsMatchIn(rawTitle))) continue
+                    if (!topicOnly && Regex("lyric|letra|video|live|en vivo|remix|karaoke|cover", RegexOption.IGNORE_CASE).containsMatchIn(rawTitle.replace(Regex("audio", RegexOption.IGNORE_CASE), ""))) continue
+                    val ct = rawTitle.lowercase().replace(tidy, "")
+                    val d = e.optDouble("duration", 0.0)
+                    val okDur = t.durationSec <= 0 || d <= 0 || kotlin.math.abs(d - t.durationSec) <= (if (topicOnly) 90 else 45)
+                    if (okDur && ct.isNotEmpty() && (ct.contains(want) || want.contains(ct))) return cid
+                }
+                return null
             }
+            found = pick(true) ?: pick(false) ?: id
         } catch (_: Throwable) { }
         twins[id] = found
         return found
