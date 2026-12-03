@@ -33,6 +33,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -85,7 +90,7 @@ import kotlinx.coroutines.launch
 const val QUEUE_HALF = 0.6f
 /** Animación suave y larga (sube "flotando", sin golpe). */
 fun queueAnim(): androidx.compose.animation.core.TweenSpec<Float> =
-    androidx.compose.animation.core.tween(560, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    androidx.compose.animation.core.tween(760, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))
 fun queueSnap(v: Float, f: Float): Float = when {
     v < -800f -> 1f
     v > 800f -> if (f > QUEUE_HALF + 0.05f) QUEUE_HALF else 0f
@@ -150,12 +155,22 @@ fun QueuePanel(
             .fillMaxSize()
             .graphicsLayer { translationY = (1f - frac.value) * heightPx; alpha = (frac.value * 4f).coerceIn(0f, 1f) }
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(Color(0xFA140A12))
+            .background(Color(0xF20E070C))
+            .drawBehind {
+                // Hoja de la lista con esquinas redondeadas, debajo de la fila mini (como YouTube Music)
+                val mini = 76.dp.toPx() * ((frac.value - QUEUE_HALF) / (1f - QUEUE_HALF)).coerceIn(0f, 1f)
+                drawRoundRect(
+                    Color(0xFF1B0F18), topLeft = Offset(0f, mini),
+                    size = androidx.compose.ui.geometry.Size(size.width, size.height - mini),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+                )
+            }
             .pointerInput(Unit) { detectTapGestures { } }
             .nestedScroll(conn)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
+        QueueMini(vm, frac) { scope.launch { frac.animateTo(0f, queueAnim()) } }
         // Cabecera arrastrable (asa + título)
         Column(
             Modifier.pointerInput(heightPx) {
@@ -443,6 +458,44 @@ fun ArtistSheet(vm: MainViewModel, artist: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** Fila mini del reproductor que aparece arriba cuando la cola sube (portada, título, play). Toca para volver. */
+@Composable
+private fun QueueMini(vm: MainViewModel, frac: Animatable<Float, AnimationVector1D>, onClose: () -> Unit) {
+    val now by vm.now.collectAsStateWithLifecycle()
+    val t = now.track ?: return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .layout { m, c ->
+                val full = 76.dp.roundToPx()
+                val p = ((frac.value - QUEUE_HALF) / (1f - QUEUE_HALF)).coerceIn(0f, 1f)
+                val pl = m.measure(c.copy(minHeight = full, maxHeight = full))
+                layout(pl.width, (full * p).toInt()) { pl.placeRelative(0, 0) }
+            }
+            .clipToBounds()
+            .graphicsLayer { alpha = ((frac.value - 0.75f) / 0.25f).coerceIn(0f, 1f) }
+            .clickable(onClick = onClose)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = t.thumb, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(t.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.artist, color = Pal.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = { vm.togglePlay() }) {
+            Icon(
+                if (now.isPlaying) androidx.compose.material.icons.Icons.Rounded.Pause else androidx.compose.material.icons.Icons.Rounded.PlayArrow,
+                if (now.isPlaying) "Pausa" else "Reproducir", tint = Color.White, modifier = Modifier.size(34.dp),
+            )
         }
     }
 }

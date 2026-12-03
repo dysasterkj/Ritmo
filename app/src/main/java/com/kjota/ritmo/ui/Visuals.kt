@@ -30,6 +30,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -407,7 +410,8 @@ fun Modifier.skipSwipe(
     }
 }
 
-/** Botón de luces: neutro → chimenea → fiesta → neutro. */
+/** Botón de luces: neutro → chimenea → fiesta → neutro. Pulsación larga = explicación (tooltip). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LightsButton(mode: Int, onClick: () -> Unit) {
     val tint = when (mode) {
@@ -416,19 +420,55 @@ fun LightsButton(mode: Int, onClick: () -> Unit) {
         else -> Color.White.copy(alpha = 0.65f)
     }
     var label by remember { mutableStateOf("") }
+    var tip by remember { mutableStateOf(0) }
     LaunchedEffect(mode) {
         label = when (mode) { 1 -> "Chimenea"; 2 -> "Fiesta"; else -> "" }
         if (label.isNotEmpty()) { kotlinx.coroutines.delay(1600); label = "" }
     }
+    LaunchedEffect(tip) {
+        if (tip > 0) { kotlinx.coroutines.delay(2800); tip = 0 }
+    }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         if (label.isNotEmpty()) {
             androidx.compose.material3.Text(label, color = tint, fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp))
         }
-        androidx.compose.material3.IconButton(onClick = onClick, modifier = Modifier.height(40.dp).aspectRatio(1f)) {
+        Box(
+            Modifier
+                .height(40.dp).aspectRatio(1f)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .androidx_combined(onClick) {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    tip = tip + 1
+                },
+            contentAlignment = androidx.compose.ui.Alignment.Center,
+        ) {
             androidx.compose.material3.Icon(
                 Icons.Rounded.AutoAwesome,
                 if (mode == 0) "Luces apagadas" else "Luces encendidas", tint = tint,
             )
+            if (tip > 0) {
+                androidx.compose.ui.window.Popup(
+                    alignment = androidx.compose.ui.Alignment.BottomEnd,
+                    offset = androidx.compose.ui.unit.IntOffset(0, 120),
+                ) {
+                    Box(
+                        Modifier
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                            .background(Color(0xE61B0F18))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            "Luces del fondo (toca para cambiar):\nNeutro → Chimenea → Fiesta",
+                            color = Color.White, fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Modifier.androidx_combined(onClick: () -> Unit, onLong: () -> Unit): Modifier =
+    this.combinedClickable(onClick = onClick, onLongClick = onLong)

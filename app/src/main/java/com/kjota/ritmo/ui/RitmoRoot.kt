@@ -166,7 +166,7 @@ fun RitmoRoot(vm: MainViewModel) {
         settle = scope.launch {
             animate(
                 initialValue = closed, targetValue = target, initialVelocity = velocity,
-                animationSpec = spring(dampingRatio = 1f, stiffness = 260f),
+                animationSpec = spring(dampingRatio = 1f, stiffness = 170f),
             ) { v, _ -> closed = v.coerceIn(0f, 1f) }
         }
     }
@@ -305,8 +305,8 @@ fun RitmoRoot(vm: MainViewModel) {
 
             AnimatedVisibility(
                 visible = eqOpen,
-                enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it },
-                exit = slideOutVertically(tween(260)) { it },
+                enter = slideInVertically(tween(480, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f))) { it },
+                exit = slideOutVertically(tween(380, easing = androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 1f, 1f))) { it },
             ) {
                 EqualizerScreen(vm, onClose = { eqOpen = false })
             }
