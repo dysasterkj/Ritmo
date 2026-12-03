@@ -887,33 +887,23 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** ❤ Favorita: entra a la lista Favoritas (y se descarga sola si está activado en Ajustes). */
+    /** ❤ Favorita: entra a la lista Favoritas (no descarga nada). */
     fun toggleLike(t: Track) {
         Library.toggleLike(t)
         com.kjota.ritmo.widget.WidgetUpdater.refresh(app)
     }
 
-    fun setAutoDl(on: Boolean) {
-        Prefs.putLong(app, "auto_dl", if (on) 1L else 0L)
-        _autoDl.value = on
-        if (on) autoDownload()
-    }
-
-    /** Descarga sola las favoritas y lo último escuchado (con Wi-Fi, hasta 150 canciones) para que suenen al instante. */
+    /** Reintenta bajar los 👍 que faltan (solo si "Descargar al dar Me gusta" está activo y con Wi-Fi). */
     fun autoDownload() {
-        if (!_autoDl.value) return
+        if (!_thumbDl.value) return
         try {
             val cm = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
             if (cm.isActiveNetworkMetered) return
         } catch (_: Throwable) { return }
-        val s = Library.state.value
         val busy = Downloads.progress.value.keys
-        val have = s.downloads.map { it.id }.toHashSet()
-        val slots = 150 - s.downloads.size
-        if (slots <= 0) return
-        val todo = (s.liked + s.recent.take(30)).distinctBy { it.id }
-            .filter { it.id !in have && it.id !in busy }
-            .take(minOf(slots, 10))
+        val todo = Library.state.value.thumbs
+            .filter { Library.localFile(it.id) == null && it.id !in busy }
+            .take(10)
         if (todo.isNotEmpty()) Downloads.enqueue(app, *todo.toTypedArray())
     }
 

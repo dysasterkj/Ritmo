@@ -487,7 +487,7 @@ private fun TvButton(icon: ImageVector, label: String, active: Boolean = false, 
             .size(s)
             .clip(CircleShape)
             .background(if (big) Color.White else Color.White.copy(alpha = 0.14f))
-            .tvClickable(CircleShape, onClick),
+            .tvClickable(CircleShape, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
