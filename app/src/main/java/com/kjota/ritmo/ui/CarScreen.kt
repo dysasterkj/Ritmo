@@ -161,6 +161,7 @@ fun CarScreen(vm: MainViewModel) {
                 if (t == null) return
                 Column {
                     Slider(
+                        modifier = Modifier.height(if (mh < 460.dp) 24.dp else 48.dp),
                         value = frac,
                         onValueChange = { drag = it },
                         onValueChangeFinished = { drag?.let { vm.seekTo((it * dur).toLong()) }; drag = null },
@@ -258,21 +259,53 @@ fun CarScreen(vm: MainViewModel) {
                     }
                 }
             } else {
+                // Ventana chica (pantalla dividida): todo cabe sin scroll. La carátula usa el espacio que sobra.
+                val tight = mh < 460.dp
+                val big = (mh * 0.15f).coerceIn(44.dp, 72.dp)
+                val sideBtn = big * 0.78f
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Spacer(Modifier.height(36.dp))
-                    if (t != null) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            val side = (mh * 0.34f).coerceIn(80.dp, 220.dp)
-                            Cover(t.thumbHq, Modifier.size(side).glass(RoundedCornerShape(20.dp), strength = 1.6f), 20)
+                    // Título a la izquierda; los botones Waze/Salir quedan arriba a la derecha
+                    Box(Modifier.fillMaxWidth().padding(end = 150.dp).height(46.dp), contentAlignment = Alignment.CenterStart) { Info() }
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (t != null) {
+                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                val side = minOf(maxWidth, maxHeight).coerceAtLeast(48.dp)
+                                Cover(t.thumbHq, Modifier.size(side).glass(RoundedCornerShape(18.dp), strength = 1.6f), 18)
+                            }
                         }
                     }
-                    Info()
                     Progress()
-                    Controls()
-                    Quick()
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (t != null) CarBtn(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorita", sideBtn * 0.8f) { vm.toggleLike(t) }
+                        CarBtn(Icons.Rounded.SkipPrevious, "Anterior", sideBtn) { vm.previous() }
+                        Box(
+                            Modifier.size(big).clip(CircleShape).background(Color.White).clickable { vm.togglePlay() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (now.buffering && !now.isPlaying) {
+                                CircularProgressIndicator(color = Color.Black, strokeWidth = 3.dp, modifier = Modifier.size(big * 0.5f))
+                            } else {
+                                Icon(
+                                    if (now.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    if (now.isPlaying) "Pausa" else "Reproducir",
+                                    tint = Color.Black, modifier = Modifier.size(big * 0.58f),
+                                )
+                            }
+                        }
+                        CarBtn(Icons.Rounded.SkipNext, "Siguiente", sideBtn) { vm.next() }
+                        if (t != null) CarBtn(
+                            if (now.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            "Repetir", sideBtn * 0.8f,
+                        ) { vm.cycleRepeat() }
+                    }
+                    if (!tight) Quick()
                 }
             }
 

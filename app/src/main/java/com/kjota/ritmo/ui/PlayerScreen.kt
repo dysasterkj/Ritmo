@@ -202,6 +202,15 @@ fun PlayerScreen(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     ModeToggle(mode, onMode)
                 }
+                if (compact) {
+                    // En ventana baja los chips se ocultan: Me gusta / No me gusta pasan arriba.
+                    IconButton(onClick = { vm.toggleLike(t) }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.ThumbUp, "Me gusta", tint = if (liked) Pal.Green else Color.White, modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = { vm.dislike(t) }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.ThumbDown, "No me gusta", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                }
                 LightsButton(ambient) {
                     ambient = (ambient + 1) % 3
                     com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
@@ -334,7 +343,7 @@ fun PlayerScreen(
             }
 
             Spacer(Modifier.height(if (compact) 2.dp else 8.dp))
-            Row(
+            if (!compact) Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

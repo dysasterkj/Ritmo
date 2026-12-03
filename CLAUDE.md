@@ -107,3 +107,4 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Reproductor compacto: `compact` = alto de ventana < 600 dp (pantalla dividida): controles chicos, sin chips extra, el disco/letra/video se ajusta al alto disponible (`BoxWithConstraints`).
 - Tocar el logo de Inicio abre `ui/PartyOverlay.kt` (rayos, reflectores, confeti, eslogan aleatorio, ~5 s).
 - Chip de ánimo activo se muestra primero en la fila; al cambiar vuelve a su sitio.
+- Pantalla dividida: el reproductor compacto oculta los chips (Me gusta/No me gusta suben a la fila superior); `CarScreen` en ventana chica ya no hace scroll: título arriba, carátula flexible, barra y 5 botones (favorita, anterior, play, siguiente, repetir).
