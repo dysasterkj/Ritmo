@@ -52,7 +52,7 @@ import com.kjota.ritmo.engine.YouTube
 
 /** Página del artista: canciones populares y álbumes / playlists. Se abre desde "Ir al artista". */
 @Composable
-fun ArtistScreen(vm: MainViewModel, artist: String, onClose: () -> Unit) {
+fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, onClose: () -> Unit) {
     var songs by remember { mutableStateOf<List<Track>?>(null) }
     var albums by remember { mutableStateOf<List<YouTube.AlbumRef>?>(null) }
     var album by remember { mutableStateOf<YouTube.AlbumRef?>(null) }
@@ -68,6 +68,10 @@ fun ArtistScreen(vm: MainViewModel, artist: String, onClose: () -> Unit) {
     }
     LaunchedEffect(artist) {
         albums = try { YouTube.artistAlbums(artist) } catch (_: Throwable) { emptyList() }
+        if (openAlbum != null && album == null) {
+            val k = openAlbum.lowercase().filter { it.isLetterOrDigit() }
+            album = albums?.firstOrNull { val t = it.title.lowercase().filter { c -> c.isLetterOrDigit() }; t.contains(k) || k.contains(t) }
+        }
     }
     LaunchedEffect(album) {
         val a = album

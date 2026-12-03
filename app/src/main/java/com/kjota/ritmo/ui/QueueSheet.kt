@@ -308,85 +308,12 @@ fun QueuePanel(
 }
 
 /** Menú grande de una canción de la cola (mantener presionada), como en YouTube Music. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackActionsSheet(
     vm: MainViewModel, t: com.kjota.ritmo.data.Track, index: Int,
     onDismiss: () -> Unit, onPickPlaylist: (com.kjota.ritmo.data.Track) -> Unit, onArtist: (String) -> Unit,
 ) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val lib by vm.lib.collectAsStateWithLifecycle()
-    val prog by vm.downloading.collectAsStateWithLifecycle()
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val liked = lib.liked.any { it.id == t.id }
-    val downloaded = lib.downloads.any { it.id == t.id }
-    val q = vm.queue.value
-    val isCur = index == q.index
-
-    @Composable
-    fun Tile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-        Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
-            Spacer(Modifier.height(6.dp))
-            Text(label, fontSize = 13.sp, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
-        }
-    }
-
-    @Composable
-    fun Item(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-        Row(
-            Modifier.fillMaxWidth().clickable { onDismiss(); onClick() }.padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(20.dp))
-            Text(label, fontSize = 16.sp, color = Color.White)
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss, sheetState = state,
-        containerColor = Color(0xFF1C1C1E), contentColor = Color.White,
-    ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(t.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(t.artist + " • " + formatTime(t.durationSec), fontSize = 13.sp, color = Pal.Dim, maxLines = 1)
-                }
-                IconButton(onClick = { vm.toggleLike(t) }) {
-                    Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorita (agregar a Favoritas)", tint = if (liked) Pal.Pink else Color.White)
-                }
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Cerrar", tint = Color.White) }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.15f)))
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile(Icons.Rounded.QueueMusic, "Reproducir a continuación", Modifier.weight(1f)) { onDismiss(); vm.queueToNext(index) }
-                Tile(Icons.Rounded.PlaylistAdd, "Guardar en una playlist", Modifier.weight(1f)) { onDismiss(); onPickPlaylist(t) }
-                Tile(Icons.Rounded.Share, "Compartir", Modifier.weight(1f)) {
-                    onDismiss()
-                    val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, "${t.title} - ${t.artist}\nhttps://music.youtube.com/watch?v=${t.id}")
-                    }
-                    ctx.startActivity(android.content.Intent.createChooser(i, "Compartir").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Item(Icons.Rounded.Radio, "Comenzar mix") { vm.playFromSearch(t) }
-            Item(Icons.Rounded.Favorite, if (liked) "Quitar de favoritas" else "Guardar en favoritas") { vm.toggleLike(t) }
-            if (downloaded) Item(Icons.Rounded.Delete, "Eliminar descarga") { vm.removeDownload(t) }
-            else if (prog[t.id] == null) Item(Icons.Rounded.Download, "Descargar") { vm.askDownload(listOf(t)) }
-            Item(Icons.Rounded.Person, "Ir al artista") { onArtist(t.mainArtist) }
-            if (!isCur) Item(Icons.Rounded.Close, "Quitar de la fila") { vm.removeFromQueue(index) }
-            Item(Icons.Rounded.Block, "No recomendar este artista") { vm.dislike(t) }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
+    SongMenu(t, vm, onDismiss, onPickPlaylist, queueIndex = index)
 }
 
 /** Flechita junto al título: más canciones del artista que suena. */

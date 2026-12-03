@@ -206,3 +206,56 @@ fun DownloadHost(vm: MainViewModel) {
         }
     }
 }
+
+/** Reemplazo de AlertDialog de Material: misma firma básica, pero con el estilo de vidrio de la app. */
+@Composable
+fun AlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    containerColor: Color = Color.Unspecified,
+) {
+    GlassDialog(onDismissRequest) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
+            if (icon != null) { icon(); Box(Modifier.size(8.dp)) }
+            if (title != null) {
+                androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold)) { title() }
+                Box(Modifier.size(10.dp))
+            }
+            if (text != null) {
+                Box(Modifier.weight(1f, fill = false)) {
+                    androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(fontSize = 15.sp)) { text() }
+                }
+            }
+            Box(Modifier.size(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                dismissButton?.invoke()
+                Box(Modifier.size(6.dp))
+                confirmButton()
+            }
+        }
+    }
+}
+
+/** Reemplazo de DropdownMenu de Material con esquinas redondeadas y borde de vidrio. */
+@Composable
+fun DropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        containerColor = Color(0xF2101520),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+        content = content,
+    )
+}

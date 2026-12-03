@@ -24,9 +24,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -176,29 +174,7 @@ fun TrackRow(
             IconButton(onClick = { menu = true }) {
                 Icon(Icons.Rounded.MoreVert, "Más opciones", tint = Pal.Dim)
             }
-            DropdownMenu(
-                expanded = menu,
-                onDismissRequest = { menu = false },
-                modifier = Modifier.background(Color(0xF2151A22)),
-            ) {
-                MenuItem(if (liked) "Quitar de favoritas" else "Agregar a favoritas",
-                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) {
-                    menu = false; vm.toggleLike(track)
-                }
-                if (downloaded) {
-                    MenuItem("Eliminar descarga", Icons.Rounded.Delete) { menu = false; vm.removeDownload(track) }
-                } else if (percent == null) {
-                    if (!isTv(androidx.compose.ui.platform.LocalContext.current)) MenuItem("Descargar", Icons.Rounded.Download) { menu = false; vm.askDownload(listOf(track)) }
-                }
-                MenuItem("Ver video", Icons.Rounded.Videocam) { menu = false; vm.watchVideo(track) }
-                MenuItem("Agregar a playlist", Icons.Rounded.PlaylistAdd) { menu = false; onPickPlaylist(track) }
-                MenuItem("Reproducir a continuación", Icons.Rounded.QueueMusic) { menu = false; vm.playNext(track) }
-                MenuItem("Agregar a la cola", Icons.Rounded.Add) { menu = false; vm.addToQueue(track) }
-                MenuItem("No recomendar este artista", Icons.Rounded.Block) { menu = false; vm.dislike(track) }
-                extra.forEach { (label, action) ->
-                    MenuItem(label, Icons.Rounded.Delete) { menu = false; action() }
-                }
-            }
+            if (menu) SongMenu(track, vm, { menu = false }, onPickPlaylist, extra = extra)
         }
     }
 }

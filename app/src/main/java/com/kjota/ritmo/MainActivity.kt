@@ -64,6 +64,15 @@ class MainActivity : ComponentActivity() {
             i.removeExtra("open_search")
             vm.requestSearch()
         }
+        if (i?.action == "com.kjota.ritmo.PLAY") {
+            val id = i.getStringExtra("sc_id")
+            if (id != null) {
+                vm.playFromSearch(
+                    com.kjota.ritmo.data.Track(id, i.getStringExtra("sc_title") ?: "", i.getStringExtra("sc_artist") ?: "", i.getIntExtra("sc_dur", 0))
+                )
+            }
+            i.action = null
+        }
         if (i?.action == Intent.ACTION_SEND && i.type?.startsWith("text/") == true) {
             i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { vm.setPendingImport(it) }
         }

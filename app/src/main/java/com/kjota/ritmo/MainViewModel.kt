@@ -184,6 +184,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private val _shelvesLoading = MutableStateFlow(false)
     val shelvesLoading: StateFlow<Boolean> = _shelvesLoading.asStateFlow()
 
+    fun say(text: String) { _messages.tryEmit(text) }
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -196,6 +197,17 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private val _autoDl = MutableStateFlow(Prefs.getLong(app, "auto_dl", 1L) == 1L)
     val autoDl: StateFlow<Boolean> = _autoDl.asStateFlow()
+    private val _thumbDl = MutableStateFlow(Prefs.getLong(app, "thumb_dl", 0L) == 1L)
+    /** Si está activo, cada 👍 Me gusta baja la canción en modo offline (privada, suena sin conexión). */
+    val thumbDl: StateFlow<Boolean> = _thumbDl.asStateFlow()
+    fun setThumbDl(on: Boolean) {
+        Prefs.putLong(app, "thumb_dl", if (on) 1L else 0L)
+        _thumbDl.value = on
+        if (on) {
+            val todo = Library.state.value.thumbs.filter { Library.localFile(it.id) == null }
+            if (todo.isNotEmpty()) Downloads.enqueue(app, *todo.take(50).toTypedArray())
+        }
+    }
 
     private val _carMode = MutableStateFlow(Prefs.getLong(app, "car_mode", 0L) == 1L)
     val carMode: StateFlow<Boolean> = _carMode.asStateFlow()
@@ -858,6 +870,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     /** 👍 Me gusta: solo afina las recomendaciones (no va a Favoritas ni se descarga sola). */
     fun toggleThumb(t: Track) {
         Library.toggleThumb(t)
+        if (_thumbDl.value && Library.isThumbed(t.id) && Library.localFile(t.id) == null) {
+            if (Downloads.enqueue(app, t) > 0) _messages.tryEmit("Descargando tu Me gusta (offline)…")
+        }
     }
 
     /** ❤ Favorita: entra a la lista Favoritas (y se descarga sola si está activado en Ajustes). */

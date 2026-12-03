@@ -114,10 +114,23 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
             }
         }
 
-        SettingsCard("Descarga automática", "Guarda tus favoritas y lo último que escuchas (solo con Wi-Fi, hasta 150 canciones) para que suenen al instante.") {
+        SettingsCard("Descarga automática", "Guarda en modo offline tus Favoritas (❤) y lo último que escuchas, solo con Wi-Fi y hasta 150 canciones, para que suenen al instante y sin gastar datos.") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Descargar automáticamente", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Switch(checked = autoDlOn, onCheckedChange = { vm.setAutoDl(it) }, colors = switchColors())
+            }
+        }
+
+        val thumbDlOn by vm.thumbDl.collectAsStateWithLifecycle()
+        SettingsCard(
+            "Descargar mis Me gusta (👍)",
+            "Cada vez que le das 👍 a una canción, se descarga sola en modo offline: queda guardada dentro de la app (privada, no se ve en el explorador de archivos) y suena sin internet. " +
+                "Al activarlo también baja las que ya tenías con 👍. No es lo mismo que Favoritas: el 👍 solo mejora tus recomendaciones y el ❤ las guarda en Favoritas. " +
+                "Las canciones descargadas ocupan espacio; las ves y borras en Almacenamiento.",
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Descargar al dar 👍", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Switch(checked = thumbDlOn, onCheckedChange = { vm.setThumbDl(it) }, colors = switchColors())
             }
         }
 
@@ -278,7 +291,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 if (bmsg.isNotEmpty()) Text(bmsg, color = Pal.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
             restoreAsk?.let { txt ->
-                androidx.compose.material3.AlertDialog(
+                AlertDialog(
                     onDismissRequest = { restoreAsk = null },
                     title = { Text("Restaurar respaldo") },
                     text = { Text("Reemplaza tus favoritas, playlists, gustos y ajustes de este perfil por los del archivo. La app se reinicia.") },

@@ -517,7 +517,7 @@ fun PlayerScreen(
         if (qFrac.value > 0.001f) QueuePanel(vm, qFrac, rootH, onPickPlaylist)
         if (showSleep) {
             val st = com.kjota.ritmo.player.SleepTimer
-            androidx.compose.material3.AlertDialog(
+            AlertDialog(
                 onDismissRequest = { showSleep = false },
                 containerColor = Color(0xFF1C1C1E),
                 title = { Text("Temporizador de apagado", color = Color.White) },

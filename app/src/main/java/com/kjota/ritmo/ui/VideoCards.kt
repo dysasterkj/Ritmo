@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,26 +61,7 @@ fun TrackMenu(
     val liked = lib.liked.any { it.id == track.id }
     val downloaded = lib.downloads.any { it.id == track.id }
     val percent = prog[track.id]
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        modifier = Modifier.background(Color(0xF2151A22)),
-    ) {
-        MenuItem(
-            if (liked) "Quitar de favoritas" else "Agregar a favoritas",
-            if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-        ) { onDismiss(); vm.toggleLike(track) }
-        if (downloaded) {
-            MenuItem("Eliminar descarga", Icons.Rounded.Delete) { onDismiss(); vm.removeDownload(track) }
-        } else if (percent == null && !isTv(androidx.compose.ui.platform.LocalContext.current)) {
-            MenuItem("Descargar", Icons.Rounded.Download) { onDismiss(); vm.askDownload(listOf(track)) }
-        }
-        MenuItem("Ver video", Icons.Rounded.Videocam) { onDismiss(); vm.watchVideo(track) }
-        MenuItem("Agregar a playlist", Icons.Rounded.PlaylistAdd) { onDismiss(); onPickPlaylist(track) }
-        MenuItem("Reproducir a continuación", Icons.Rounded.QueueMusic) { onDismiss(); vm.playNext(track) }
-        MenuItem("Agregar a la cola", Icons.Rounded.Add) { onDismiss(); vm.addToQueue(track) }
-        MenuItem("No recomendar este artista", Icons.Rounded.Block) { onDismiss(); vm.dislike(track) }
-    }
+    if (expanded) SongMenu(track, vm, onDismiss, onPickPlaylist)
 }
 
 /**

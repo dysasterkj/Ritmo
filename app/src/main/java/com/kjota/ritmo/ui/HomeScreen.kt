@@ -245,6 +245,11 @@ fun HomeScreen(
             }
         }
 
+        val thumbsList = lib.thumbs.filter { !com.kjota.ritmo.data.Taste.isBlocked(it) }
+        if (thumbsList.isNotEmpty()) {
+            item(key = "thumbs") { ShelfRow("Te gustaron", thumbsList, vm, now.track?.id, onPickPlaylist) { i -> vm.play(thumbsList, i, radio = true) } }
+        }
+
         if (recent.size > 4) {
             item { ShelfRow("Escuchado hace poco", recent, vm, now.track?.id, onPickPlaylist) { i -> vm.play(recent, i) } }
         }
@@ -314,7 +319,7 @@ fun HomeScreen(
     if (moodDialog) {
         var mName by remember { mutableStateOf("") }
         var mDesc by remember { mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { moodDialog = false },
             title = { Text("Crear estado de ánimo") },
             text = {
@@ -339,7 +344,7 @@ fun HomeScreen(
         )
     }
     moodDelete?.let { di ->
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { moodDelete = null },
             title = { Text("Borrar “${customMoods.getOrNull(di - moodChips.size)?.name ?: ""}”") },
             text = { Text("Se quita de tus estados de ánimo.") },
@@ -359,7 +364,7 @@ private fun ProfileAvatar(onManage: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         ProfileFace(cur, 36.dp, modifier = Modifier.padding(start = 4.dp, end = 2.dp).clickable { open = true })
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             profiles.forEach { p ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(if (p.id == curId) "✓  ${p.name}" else p.name) },

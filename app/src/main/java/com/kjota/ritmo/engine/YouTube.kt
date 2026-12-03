@@ -75,6 +75,50 @@ object YouTube {
         parse(YoutubeDL.getInstance().execute(req, null, null).out).filter { it.id != id }
     }
 
+    class SongInfo(
+        val title: String, val artists: String?, val album: String?, val year: String?, val genre: String?,
+        val channel: String?, val uploadDate: String?, val views: Long, val label: String?, val copyright: String?,
+        val released: String?, val credits: List<Pair<String, String>>,
+    )
+
+    /** Metadatos de una canción (álbum, créditos, sello…) leídos de YouTube. */
+    suspend fun songInfo(id: String): SongInfo? = withContext(Dispatchers.IO) {
+        try {
+            Engine.awaitReady()
+            val req = YoutubeDLRequest("${WATCH}$id")
+            req.addOption("-J")
+            req.addOption("--skip-download")
+            req.addOption("--no-playlist")
+            req.addOption("--no-warnings")
+            req.addOption("--socket-timeout", 20)
+            val out = YoutubeDL.getInstance().execute(req, null, null).out
+            val o = JSONObject(out.substring(out.indexOf('{')))
+            val desc = o.optString("description")
+            val credits = ArrayList<Pair<String, String>>()
+            var label: String? = null
+            var copy: String? = null
+            var released: String? = null
+            for (raw in desc.lines()) {
+                val l = raw.trim()
+                when {
+                    l.startsWith("Provided to YouTube by") -> label = l.removePrefix("Provided to YouTube by").trim()
+                    l.startsWith("℗") -> copy = l
+                    l.startsWith("Released on:") -> released = l.removePrefix("Released on:").trim()
+                    Regex("^[\\p{L} ,&/-]{3,40}: .+").matches(l) -> credits.add(l.substringBefore(": ").trim() to l.substringAfter(": ").trim())
+                }
+            }
+            val arts = o.optJSONArray("artists")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.joinToString(", ")
+                ?: o.str("artist")
+            SongInfo(
+                title = o.str("track") ?: o.optString("title"),
+                artists = arts, album = o.str("album"), year = o.str("release_year") ?: released?.take(4),
+                genre = o.str("genre"), channel = o.str("channel") ?: o.str("uploader"),
+                uploadDate = o.str("upload_date")?.let { if (it.length == 8) "${it.substring(6)}/${it.substring(4, 6)}/${it.substring(0, 4)}" else it },
+                views = o.optLong("view_count", 0L), label = label, copyright = copy, released = released, credits = credits,
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Throwable) { null }
+    }
+
     class AlbumRef(val id: String, val title: String, val thumb: String?)
 
     /** Álbumes y playlists del artista (búsqueda de YouTube filtrada por "playlists"). */
