@@ -1,6 +1,7 @@
 package com.kjota.ritmo.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,7 +41,7 @@ private fun Opt(title: String, sub: String, selected: Boolean, modifier: Modifie
             .clip(shape)
             .clickable { onClick() }
             .then(
-                Modifier.androidxBorder(if (selected) Color(0xFF1ED760) else Color(0x33FFFFFF), shape)
+                Modifier.border(BorderStroke(1.5.dp, if (selected) Color(0xFF1ED760) else Color(0x33FFFFFF)), shape)
             )
             .padding(12.dp)
     ) {
@@ -50,12 +51,6 @@ private fun Opt(title: String, sub: String, selected: Boolean, modifier: Modifie
         }
     }
 }
-
-private fun Modifier.androidxBorder(c: Color, shape: androidx.compose.ui.graphics.Shape): Modifier =
-    this.then(Modifier.androidxBorderImpl(c, shape))
-
-private fun Modifier.androidxBorderImpl(c: Color, shape: androidx.compose.ui.graphics.Shape): Modifier =
-    androidx.compose.foundation.border(BorderStroke(1.5.dp, c), shape)
 
 /** Diálogo "¿Cómo descargar?": Offline / Local / Ambos y, para Local, formato y calidad. */
 @Composable
