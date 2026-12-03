@@ -135,3 +135,4 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Versión de pista sin intro: `YouTube.audioTwin` busca primero en YouTube Music "Canciones" (`InnerTube.musicSongs`) y luego yt-dlp.
 - Novedades: el workflow usa el mensaje del último commit (sin trailers) como notas del Release; `Updater.State.installedNotes` + enlace "Ver qué cambió…" en Ajustes → Actualizaciones. Escribir mensajes de commit en español, con viñetas legibles para el usuario.
 - TV: el reproductor muestra por defecto el disco (`DiscCover`, pref `tv_disc`); botón álbum alterna con carátula 16:9.
+- Modo auto/TV: barra de ondas `WaveBar` (en vez de Slider/LinearProgress), luces ambientales (`AmbientLights` + `LightsButton`, pref "ambient" compartida) y en modo auto botón para girar vertical/horizontal (pref `car_vertical`, `SystemUi(portrait=…)`).

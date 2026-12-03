@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -84,7 +85,11 @@ fun CarScreen(vm: MainViewModel) {
     var drag by remember { mutableStateOf<Float?>(null) }
 
     KeepScreenOn()
-    SystemUi(hideBars = false, landscape = true)
+    var vertical by remember { mutableStateOf(com.kjota.ritmo.data.Prefs.getLong(ctx, "car_vertical", 0L) == 1L) }
+    SystemUi(hideBars = false, landscape = !vertical, portrait = vertical)
+    var ambient by remember { androidx.compose.runtime.mutableIntStateOf(com.kjota.ritmo.data.Prefs.getLong(ctx, "ambient", 0L).toInt()) }
+    var palette by remember { mutableStateOf(CoverPalette.fallback) }
+    LaunchedEffect(t?.id) { t?.let { palette = CoverPalette.colors(ctx, it.thumbHq) } }
 
     fun openWaze() {
         val i = ctx.packageManager.getLaunchIntentForPackage("com.waze")
@@ -132,6 +137,7 @@ fun CarScreen(vm: MainViewModel) {
             )
             Box(Modifier.fillMaxSize().background(Color(0x99000000)))
         }
+        if (t != null) AmbientLights(ambient, palette)
 
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val mh = this.maxHeight
@@ -168,15 +174,10 @@ fun CarScreen(vm: MainViewModel) {
             fun Progress() {
                 if (t == null) return
                 Column {
-                    Slider(
-                        modifier = Modifier.height(if (mh < 460.dp) 24.dp else 48.dp),
-                        value = frac,
-                        onValueChange = { drag = it },
-                        onValueChangeFinished = { drag?.let { f -> val ms = (f * dur).toLong(); if (vOn) video!!.seekTo(ms) else vm.seekTo(ms) }; drag = null },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White, activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.25f),
-                        ),
+                    WaveBar(
+                        frac = frac, playing = playingNow,
+                        onChange = { drag = it },
+                        onDone = { drag?.let { f -> val ms = (f * dur).toLong(); if (vOn) video!!.seekTo(ms) else vm.seekTo(ms) }; drag = null },
                     )
                     Row(Modifier.fillMaxWidth()) {
                         Text(formatTime((shown / 1000).toInt()), fontSize = 13.sp, color = Pal.Dim, modifier = Modifier.weight(1f))
@@ -345,6 +346,14 @@ fun CarScreen(vm: MainViewModel) {
                 Modifier.align(Alignment.TopEnd).padding(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                LightsButton(ambient) {
+                    ambient = (ambient + 1) % 3
+                    com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
+                }
+                CarRound(Icons.Rounded.ScreenRotation, if (vertical) "Poner horizontal" else "Poner vertical") {
+                    vertical = !vertical
+                    com.kjota.ritmo.data.Prefs.putLong(ctx, "car_vertical", if (vertical) 1L else 0L)
+                }
                 CarRound(Icons.Rounded.Navigation, "Abrir Waze") { openWaze() }
                 if (!CarSplitService.enabled) {
                     CarRound(Icons.Rounded.CallSplit, "Activar pantalla dividida automática") {

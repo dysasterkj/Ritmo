@@ -519,6 +519,9 @@ private fun TvPlayer(
     val vOn = video != null && mode == 2
     val tvCtx = androidx.compose.ui.platform.LocalContext.current
     var discOn by remember { mutableStateOf(com.kjota.ritmo.data.Prefs.getLong(tvCtx, "tv_disc", 1L) == 1L) }
+    var ambient by remember { mutableStateOf(com.kjota.ritmo.data.Prefs.getLong(tvCtx, "ambient", 0L).toInt()) }
+    var palette by remember { mutableStateOf(CoverPalette.fallback) }
+    LaunchedEffect(now.track?.id) { now.track?.let { palette = CoverPalette.colors(tvCtx, it.thumbHq) } }
     val focus = remember { FocusRequester() }
     if (mode != 0) KeepScreenOn()
     LaunchedEffect(Unit) {
@@ -539,6 +542,7 @@ private fun TvPlayer(
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.6f; scaleY = 1.6f }.blur(80.dp).alpha(0.55f),
         )
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0x66000000), Color(0xE607090C)))))
+        if (ambient > 0) AmbientLights(ambient, palette)
 
         val liked = lib.liked.any { it.id == t.id }
         val pos = if (vOn) video!!.pos else now.positionMs
@@ -599,10 +603,9 @@ private fun TvPlayer(
                 Spacer(Modifier.height(2.dp))
                 Text(t.artist, color = Pal.Dim, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { (pos.toFloat() / dur).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                    color = Color.White, trackColor = Color.White.copy(alpha = 0.25f),
+                WaveBar(
+                    frac = (pos.toFloat() / dur).coerceIn(0f, 1f), playing = playing,
+                    onChange = { }, onDone = { },
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                     Text(formatTime((pos / 1000).toInt()), color = Pal.Dim, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -636,6 +639,10 @@ private fun TvPlayer(
                         "Repetir", active = now.repeatMode != Player.REPEAT_MODE_OFF,
                     ) { vm.cycleRepeat() }
                     TvButton(Icons.Rounded.PowerSettingsNew, "Pantalla apagada") { onScreenOff() }
+                    LightsButton(ambient) {
+                        ambient = (ambient + 1) % 3
+                        com.kjota.ritmo.data.Prefs.putLong(tvCtx, "ambient", ambient.toLong())
+                    }
                     if (mode == 0) TvButton(Icons.Rounded.Album, if (discOn) "Ver carátula 16:9" else "Ver disco", active = discOn) {
                         discOn = !discOn
                         com.kjota.ritmo.data.Prefs.putLong(tvCtx, "tv_disc", if (discOn) 1L else 0L)

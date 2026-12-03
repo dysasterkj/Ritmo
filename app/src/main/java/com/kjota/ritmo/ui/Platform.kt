@@ -55,9 +55,9 @@ fun KeepScreenOn() {
 
 /** Pantalla inmersiva (sin barras del sistema) y, si se pide, horizontal. Se restaura al salir. */
 @Composable
-fun SystemUi(hideBars: Boolean, landscape: Boolean) {
+fun SystemUi(hideBars: Boolean, landscape: Boolean, portrait: Boolean = false) {
     val ctx = LocalContext.current
-    DisposableEffect(hideBars, landscape) {
+    DisposableEffect(hideBars, landscape, portrait) {
         val act = ctx.findActivity()
         val win = act?.window
         val ctl = if (win != null) WindowCompat.getInsetsController(win, win.decorView) else null
@@ -66,9 +66,10 @@ fun SystemUi(hideBars: Boolean, landscape: Boolean) {
             ctl?.hide(WindowInsetsCompat.Type.systemBars())
         }
         if (landscape) act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (portrait) act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         onDispose {
             ctl?.show(WindowInsetsCompat.Type.systemBars())
-            if (landscape) act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            if (landscape || portrait) act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 }
