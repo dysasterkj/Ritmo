@@ -44,12 +44,12 @@ class DownloadService : Service() {
                 try {
                     while (true) {
                         val t = Downloads.poll()
-                        if (t == null) {
-                            working = false
-                            // Si justo entró otra canción a la cola, se sigue trabajando.
-                            if (Downloads.hasPending()) { working = true; continue } else break
-                        }
-                        downloadOne(t)
+                        if (t != null) { downloadOne(t); continue }
+                        val v = Downloads.pollVideo()
+                        if (v != null) { downloadVideo(v); continue }
+                        working = false
+                        // Si justo entró otra a la cola, se sigue trabajando.
+                        if (Downloads.hasPending() || Downloads.hasPendingVideo()) { working = true; continue } else break
                     }
                 } finally {
                     working = false
@@ -83,6 +83,41 @@ class DownloadService : Service() {
             // Falló esta canción: se limpia y se sigue con la siguiente.
         } finally {
             Downloads.finish(t.id)
+        }
+    }
+
+    private suspend fun downloadVideo(t: Track) {
+        var ok = false
+        val dir = java.io.File(cacheDir, "vdl").also { it.mkdirs() }
+        try {
+            Engine.awaitReady()
+            notify("Descargando video: ${t.title}")
+            val h = com.kjota.ritmo.data.Prefs.getLong(this, "video_h", 1080L).toInt()
+            val req = YoutubeDLRequest("https://www.youtube.com/watch?v=${t.id}")
+            req.addOption(
+                "-f",
+                "bv*[height<=$h][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=$h][ext=mp4]/bv*[height<=$h]+ba/b[height<=$h]/b",
+            )
+            req.addOption("--merge-output-format", "mp4")
+            req.addOption("-o", dir.absolutePath + "/%(id)s.%(ext)s")
+            req.addOption("--no-playlist")
+            req.addOption("--no-mtime")
+            req.addOption("--newline")
+            req.addOption("--no-warnings")
+            req.addOption("--retries", 5)
+            req.addOption("--socket-timeout", 30)
+            YoutubeDL.getInstance().execute(req, "v-" + t.id) { p, _, _ -> Downloads.setVideoProgress(t.id, p.toInt()) }
+            val f = dir.listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == t.id && it.length() > 0 }
+            if (f != null) {
+                ok = com.kjota.ritmo.data.PublicFiles.save(
+                    this, f, com.kjota.ritmo.data.PublicFiles.safeName(t.title) + "." + f.extension,
+                    com.kjota.ritmo.data.PublicFiles.mimeVideo(f.extension), video = true,
+                )
+            }
+        } catch (_: Throwable) {
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            Downloads.finishVideo(this, t.id, ok)
         }
     }
 

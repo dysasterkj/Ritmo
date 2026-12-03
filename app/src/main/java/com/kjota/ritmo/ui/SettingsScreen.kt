@@ -2,6 +2,7 @@ package com.kjota.ritmo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.horizontalScroll
@@ -257,10 +258,10 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 if (uri != null) {
                     bmsg = try {
                         bctx.contentResolver.openOutputStream(uri)?.use { it.write(com.kjota.ritmo.data.Backup.build(bctx).toByteArray()) }
-                        val where = com.kjota.ritmo.data.Backup.readablePath(uri)
-                        com.kjota.ritmo.data.Backup.markSaved(bctx, where)
+                        val (where, folder) = com.kjota.ritmo.data.Backup.describe(bctx, uri)
+                        com.kjota.ritmo.data.Backup.markSaved(bctx, where, folder)
                         lastBackup = com.kjota.ritmo.data.Backup.lastInfo(bctx)
-                        "Respaldo guardado en: $where"
+                        "Respaldo guardado"
                     } catch (_: Throwable) { "No se pudo guardar" }
                 }
             }
@@ -295,6 +296,11 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                     lastBackup?.let { "Último respaldo: $it" } ?: "Último respaldo: todavía no has guardado ninguno",
                     color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp),
                 )
+                if (com.kjota.ritmo.data.Backup.lastFolder(bctx) != null && lastBackup != null) {
+                    GreenPill("Abrir carpeta del respaldo") {
+                        if (!com.kjota.ritmo.data.PublicFiles.openFolder(bctx, com.kjota.ritmo.data.Backup.lastFolder(bctx)!!)) bmsg = "No pude abrir la carpeta"
+                    }
+                }
                 if (bmsg.isNotEmpty()) Text(bmsg, color = Pal.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
             restoreAsk?.let { txt ->
@@ -406,6 +412,38 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 }
                 Text("Ritmo: ${formatSize(used)} · Otros: ${formatSize((total - free - used).coerceAtLeast(0))} · Libre: ${formatSize(free)} de ${formatSize(total)}", color = Pal.Dim, fontSize = 12.sp)
                 Text("Carpeta: ${Library.musicDir().absolutePath}\n(es privada de la app: no se ve en el explorador de archivos; desinstalar Ritmo la borra)", color = Pal.Dim, fontSize = 12.sp)
+                val vids by vm.videoDone.collectAsStateWithLifecycle()
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                var smsg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+                var exporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                Text("Videos descargados: ${vids.size} (se guardan en Películas/Ritmo, visibles en tu galería y explorador).", color = Pal.Dim, fontSize = 12.sp)
+                GreenPill("Abrir carpeta de videos") {
+                    if (!com.kjota.ritmo.data.PublicFiles.openFolder(sctx, com.kjota.ritmo.data.PublicFiles.VIDEO)) smsg = "No pude abrir la carpeta"
+                }
+                GreenPill(if (exporting) "Copiando…" else "Copiar canciones a Música/Ritmo") {
+                    if (!exporting) {
+                        exporting = true
+                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            var n = 0
+                            val done = com.kjota.ritmo.data.PublicFiles.exportedIds(sctx)
+                            for (t in lib.downloads) {
+                                if (t.id in done) continue
+                                val f = Library.localFile(t.id) ?: continue
+                                if (com.kjota.ritmo.data.PublicFiles.save(
+                                        sctx, f, com.kjota.ritmo.data.PublicFiles.safeName(t.title) + "." + f.extension,
+                                        com.kjota.ritmo.data.PublicFiles.mimeAudio(f.extension), video = false,
+                                    )
+                                ) { com.kjota.ritmo.data.PublicFiles.markExported(sctx, t.id); n++ }
+                            }
+                            smsg = if (n > 0) "Copiadas $n canciones a Música/Ritmo" else "No hay canciones nuevas por copiar"
+                            exporting = false
+                        }
+                    }
+                }
+                GreenPill("Abrir carpeta de música") {
+                    if (!com.kjota.ritmo.data.PublicFiles.openFolder(sctx, com.kjota.ritmo.data.PublicFiles.MUSIC)) smsg = "No pude abrir la carpeta (copia canciones primero)"
+                }
+                if (smsg.isNotEmpty()) Text(smsg, color = Color.White, fontSize = 13.sp)
                 if (lib.downloads.isNotEmpty()) {
                     Text(
                         if (open) "Ocultar canciones guardadas" else "Ver canciones guardadas",

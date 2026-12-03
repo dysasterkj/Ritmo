@@ -61,6 +61,8 @@ android {
 dependencies {
     // Motor yt-dlp para Android (buscar en YouTube, obtener el audio y descargarlo)
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    // ffmpeg: une imagen + sonido al descargar video
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 
     // Reproductor en segundo plano con notificación y controles de pantalla bloqueada
     implementation("androidx.media3:media3-exoplayer:1.5.0")

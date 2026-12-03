@@ -17,9 +17,12 @@ object Backup {
 
     private fun bp(ctx: Context) = ctx.applicationContext.getSharedPreferences("ritmo_backup", Context.MODE_PRIVATE)
 
-    fun markSaved(ctx: Context, where: String) {
-        bp(ctx).edit().putLong("time", System.currentTimeMillis()).putString("where", where).apply()
+    fun markSaved(ctx: Context, where: String, folder: String? = null) {
+        bp(ctx).edit().putLong("time", System.currentTimeMillis()).putString("where", where).putString("folder", folder).apply()
     }
+
+    /** Carpeta (dentro del almacenamiento interno) donde quedó el último respaldo, o null. */
+    fun lastFolder(ctx: Context): String? = bp(ctx).getString("folder", null)?.takeIf { it.isNotEmpty() }
 
     /** "03/12/2026 02:44 · Almacenamiento interno/Download/…" o null si nunca se hizo. */
     fun lastInfo(ctx: Context): String? {
@@ -30,12 +33,23 @@ object Backup {
         return d + "\n" + p.getString("where", "")
     }
 
-    /** Convierte un content:// de SAF en una ruta legible. */
-    fun readablePath(uri: android.net.Uri): String {
-        val id = try { android.provider.DocumentsContract.getDocumentId(uri) } catch (_: Throwable) { return uri.lastPathSegment ?: uri.toString() }
-        val (vol, path) = id.substringBefore(':') to id.substringAfter(':', "")
-        val v = if (vol == "primary") "Almacenamiento interno" else if (vol == "raw") "" else vol
-        return listOf(v, path).filter { it.isNotEmpty() }.joinToString("/")
+    /** Ruta legible y carpeta (relativa al almacenamiento interno) de un archivo elegido con el selector del sistema. */
+    fun describe(ctx: Context, uri: android.net.Uri): Pair<String, String?> {
+        val name = try {
+            ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (_: Throwable) { null } ?: uri.lastPathSegment ?: "respaldo.json"
+        val auth = uri.authority.orEmpty()
+        if (auth == "com.android.externalstorage.documents") {
+            val id = try { android.provider.DocumentsContract.getDocumentId(uri) } catch (_: Throwable) { "" }
+            val path = id.substringAfter(':', "")
+            val vol = id.substringBefore(':')
+            if (vol == "primary" && path.isNotEmpty()) {
+                return "Almacenamiento interno/$path" to path.substringBeforeLast('/', "")
+            }
+        }
+        if (auth.contains("downloads")) return "Descargas/$name" to "Download"
+        return "$name (carpeta elegida en el selector)" to null
     }
 
     fun suggestedName(): String =

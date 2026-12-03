@@ -104,6 +104,8 @@ fun PlayerScreen(
     val now by vm.now.collectAsStateWithLifecycle()
     val lib by vm.lib.collectAsStateWithLifecycle()
     val prog by vm.downloading.collectAsStateWithLifecycle()
+    val vProg by vm.videoDownloading.collectAsStateWithLifecycle()
+    val vDone by vm.videoDone.collectAsStateWithLifecycle()
     val t = now.track
     var drag by remember { mutableStateOf<Float?>(null) }
     val vOn = video != null && mode == 2
@@ -209,6 +211,12 @@ fun PlayerScreen(
                     }
                     IconButton(onClick = { vm.dislike(t) }, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Rounded.ThumbDown, "No me gusta", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                    if (mode == 2) IconButton(
+                        onClick = { if (t.id !in vDone && vProg[t.id] == null) vm.downloadVideo(t) }, modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(if (t.id in vDone) Icons.Rounded.DownloadDone else Icons.Rounded.Download, "Descargar video",
+                            tint = if (t.id in vDone) Pal.Green else Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
                 LightsButton(ambient) {
@@ -371,6 +379,17 @@ fun PlayerScreen(
                     { if (downloaded) vm.removeDownload(t) else if (percent == null) vm.download(t) },
                 ) {
                     Icon(if (downloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download, null, tint = it, modifier = Modifier.size(22.dp))
+                }
+                if (mode == 2) {
+                    val vd = t.id in vDone
+                    val vp = vProg[t.id]
+                    ActionChip(
+                        when { vd -> "Video guardado"; vp != null -> "Video $vp%"; else -> "Descargar video" },
+                        vd,
+                        { if (!vd && vp == null) vm.downloadVideo(t) },
+                    ) {
+                        Icon(if (vd) Icons.Rounded.DownloadDone else Icons.Rounded.Download, null, tint = it, modifier = Modifier.size(22.dp))
+                    }
                 }
                 if (!compact) ActionChip(if (mixOn) "Mix DJ: sí" else "Mix DJ", mixOn, { vm.setMix(!mixOn) }) {
                     Icon(Icons.Rounded.GraphicEq, null, tint = it, modifier = Modifier.size(22.dp))

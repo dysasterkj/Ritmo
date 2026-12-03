@@ -146,7 +146,7 @@ fun HomeScreen(
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     modifier = Modifier.height(46.dp).aspectRatio(724f / 241f)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { party = true },
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { party = true; vm.playRandom() },
                 )
                 Box(Modifier.weight(1f))
                 IconButton(onClick = { vm.setCarMode(true) }) {

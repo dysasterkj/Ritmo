@@ -39,6 +39,7 @@ object Engine {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 YoutubeDL.getInstance().init(app)
+                try { com.yausername.ffmpeg.FFmpeg.getInstance().init(app) } catch (_: Throwable) { }
                 _version.value = YoutubeDL.getInstance().versionName(app)
                 _state.value = EngineState.Ready
             } catch (t: Throwable) {

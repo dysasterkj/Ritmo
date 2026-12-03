@@ -171,6 +171,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     val lib = Library.state
     val downloading = Downloads.progress
+    val videoDownloading = Downloads.videoProgress
+    val videoDone = Downloads.videoDone
+    init { Downloads.initVideos(app) }
 
     private val _search = MutableStateFlow(SearchState())
     val search: StateFlow<SearchState> = _search.asStateFlow()
@@ -903,6 +906,20 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         val n = Downloads.enqueue(app, *t)
         if (n > 0) _messages.tryEmit(if (n == 1) "Descargando…" else "Descargando $n canciones…")
         else _messages.tryEmit("Ya está descargada")
+    }
+
+    fun downloadVideo(t: Track) {
+        _messages.tryEmit(if (Downloads.enqueueVideo(app, t)) "Descargando video… (Películas/Ritmo)" else "El video ya está descargado o en curso")
+    }
+
+    /** Al tocar el logo: pone a sonar una canción al azar de tu música (o de Inicio si aún no tienes). */
+    fun playRandom() {
+        val l = lib.value
+        var pool = (l.liked + l.downloads + l.recent).distinctBy { it.id }
+        if (pool.isEmpty()) pool = shelves.value.flatMap { it.tracks }.distinctBy { it.id }
+        if (pool.isEmpty()) { _messages.tryEmit("Aún no hay canciones para elegir"); return }
+        val picked = pool.shuffled()
+        play(picked, 0, radio = true)
     }
 
     fun removeDownload(t: Track) {

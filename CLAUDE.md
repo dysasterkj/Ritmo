@@ -108,3 +108,7 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Tocar el logo de Inicio abre `ui/PartyOverlay.kt` (rayos, reflectores, confeti, eslogan aleatorio, ~5 s).
 - Chip de ánimo activo se muestra primero en la fila; al cambiar vuelve a su sitio.
 - Pantalla dividida: el reproductor compacto oculta los chips (Me gusta/No me gusta suben a la fila superior); `CarScreen` en ventana chica ya no hace scroll: título arriba, carátula flexible, barra y 5 botones (favorita, anterior, play, siguiente, repetir).
+- Video descargable aparte del audio: `Downloads.enqueueVideo` (cola/progreso propios: `videoProgress`, `videoDone`) → `DownloadService.downloadVideo` (yt-dlp + ffmpeg, mp4 a la calidad de Ajustes → Video) → `PublicFiles.save` a Películas/Ritmo (MediaStore). Chip "Descargar video" en modo Video. Se agregó la dependencia `youtubedl-android:ffmpeg` (init en `Engine`).
+- `data/PublicFiles.kt`: copias públicas (Música/Ritmo, Películas/Ritmo) y `openFolder` (explorador de archivos). Ajustes → Almacenamiento: copiar canciones y abrir carpetas. El audio original sigue privado en `filesDir/music`.
+- Respaldo: `Backup.describe` da ruta legible (nombre real, no el id del selector) y carpeta; botón "Abrir carpeta del respaldo".
+- Tocar el logo de Inicio también llama `vm.playRandom()` (canción al azar de favoritas/descargas/recientes/Inicio).
