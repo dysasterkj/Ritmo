@@ -47,6 +47,12 @@ object Library {
     fun localFile(id: String): File? =
         musicDir.listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == id && it.length() > 0 }
 
+    /** Videos descargados en modo offline (privados de la app). */
+    fun videosDir(): File = File(musicDir.parentFile, "videos").also { it.mkdirs() }
+
+    fun videoFile(id: String): File? =
+        videosDir().listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == id && it.length() > 0 }
+
     fun usedBytes(): Long = musicDir.listFiles()?.sumOf { it.length() } ?: 0L
 
     // ---- Favoritas ----

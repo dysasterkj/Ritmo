@@ -1,5 +1,6 @@
 package com.kjota.ritmo.ui
 
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +97,7 @@ fun ArtistScreen(vm: MainViewModel, artist: String, onClose: () -> Unit) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Chip("Reproducir", Icons.Rounded.PlayArrow, true) { if (list.isNotEmpty()) { vm.play(list, 0, radio = album == null); onClose() } }
                             Chip("Mezclar", Icons.Rounded.Shuffle, false) { if (list.isNotEmpty()) { vm.play(list.shuffled(), 0, radio = album == null); onClose() } }
+                            Chip("Descargar", Icons.Rounded.Download, false) { vm.askDownload(list) }
                             if (album == null) Chip("No recomendar", Icons.Rounded.Block, false) {
                                 list.firstOrNull()?.let { vm.dislike(it) }
                                 onClose()

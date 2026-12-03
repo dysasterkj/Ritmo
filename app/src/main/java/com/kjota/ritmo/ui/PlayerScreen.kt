@@ -213,7 +213,7 @@ fun PlayerScreen(
                         Icon(Icons.Rounded.ThumbDown, "No me gusta", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                     if (mode == 2) IconButton(
-                        onClick = { if (t.id !in vDone && vProg[t.id] == null) vm.downloadVideo(t) }, modifier = Modifier.size(36.dp),
+                        onClick = { if (vProg["v:" + t.id] == null) vm.askDownload(listOf(t), true) }, modifier = Modifier.size(36.dp),
                     ) {
                         Icon(if (t.id in vDone) Icons.Rounded.DownloadDone else Icons.Rounded.Download, "Descargar video",
                             tint = if (t.id in vDone) Pal.Green else Color.White, modifier = Modifier.size(20.dp))
@@ -376,17 +376,17 @@ fun PlayerScreen(
                         else -> "Descargar"
                     },
                     downloaded,
-                    { if (downloaded) vm.removeDownload(t) else if (percent == null) vm.download(t) },
+                    { if (downloaded) vm.removeDownload(t) else if (percent == null) vm.askDownload(listOf(t)) },
                 ) {
                     Icon(if (downloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download, null, tint = it, modifier = Modifier.size(22.dp))
                 }
                 if (mode == 2) {
                     val vd = t.id in vDone
-                    val vp = vProg[t.id]
+                    val vp = vProg["v:" + t.id]
                     ActionChip(
-                        when { vd -> "Video guardado"; vp != null -> "Video $vp%"; else -> "Descargar video" },
+                        when { vd -> "Video offline ✓"; vp != null -> "Video $vp%"; else -> "Descargar video" },
                         vd,
-                        { if (!vd && vp == null) vm.downloadVideo(t) },
+                        { if (vp == null) vm.askDownload(listOf(t), true) },
                     ) {
                         Icon(if (vd) Icons.Rounded.DownloadDone else Icons.Rounded.Download, null, tint = it, modifier = Modifier.size(22.dp))
                     }
@@ -632,9 +632,12 @@ internal fun LyricsPanel(
 
             data.synced -> {
                 val state = rememberLazyListState()
-                val active = data.lines.indexOfLast { it.timeMs <= positionMs + 250L }
+                // Se adelanta un poco la línea (la posición llega cada 250 ms y el scroll tarda en animarse)
+                val active = data.lines.indexOfLast { it.timeMs <= positionMs + 600L }
                 LaunchedEffect(active) {
-                    if (active >= 0) state.animateScrollToItem(active, -260)
+                    // La línea activa se centra según el alto real del panel (en ventanas bajas no quedaba visible a tiempo)
+                    val vh = state.layoutInfo.viewportSize.height
+                    if (active >= 0) state.animateScrollToItem(active, -(vh * 0.30f).toInt())
                 }
                 LazyColumn(
                     state = state,

@@ -139,6 +139,8 @@ fun CarScreen(vm: MainViewModel) {
             val mw = maxWidth
             val wide = mw >= 560.dp
             var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+            var videoFull by rememberSaveable { mutableStateOf(false) }
+            var lyricsFull by rememberSaveable { mutableStateOf(false) }
             val video = if (mode == 2) rememberVideoState(vm) else null
             val vOn = video != null
             val dur = (if (vOn && video!!.dur > 0) video.dur else now.durationMs).coerceAtLeast(1L)
@@ -250,10 +252,10 @@ fun CarScreen(vm: MainViewModel) {
             fun Media(w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp) {
                 if (t == null) return
                 when (mode) {
-                    1 -> LyricsPanel(vm, t, now.positionMs, Modifier.width(w).height(h))
+                    1 -> LyricsPanel(vm, t, now.positionMs, Modifier.width(w).height(h), onExpand = { lyricsFull = true })
                     2 -> {
                         val vw = minOf(w, h * (16f / 9f))
-                        Box(Modifier.width(vw)) { if (video != null) VideoInline(vm, video, onFullscreen = {}) }
+                        Box(Modifier.width(vw)) { if (video != null) VideoInline(vm, video, onFullscreen = { videoFull = true }) }
                     }
                     else -> {
                         // Carátula redonda que gira, igual que en el reproductor
@@ -352,6 +354,13 @@ fun CarScreen(vm: MainViewModel) {
                 }
                 CarRound(Icons.Rounded.Close, "Salir del modo auto") { exitCar() }
             }
+
+            if (mode != 1) lyricsFull = false
+            if (mode != 2) videoFull = false
+            androidx.activity.compose.BackHandler(enabled = videoFull || lyricsFull) { videoFull = false; lyricsFull = false }
+            if (lyricsFull) LyricsFullScreen(vm, onClose = { lyricsFull = false })
+            if (videoFull && video != null) VideoFullScreen(vm, video, onClose = { videoFull = false })
+            DownloadHost(vm)
         }
     }
 }

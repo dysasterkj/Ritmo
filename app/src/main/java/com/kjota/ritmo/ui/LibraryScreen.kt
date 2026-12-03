@@ -273,7 +273,7 @@ fun CollectionScreen(
                     }
                 }
                 if (collectionId != "downloads" && tracks.isNotEmpty()) {
-                    IconButton(onClick = { vm.download(*tracks.toTypedArray()) }) {
+                    IconButton(onClick = { vm.askDownload(tracks) }) {
                         Icon(Icons.Rounded.Download, "Descargar todo", tint = Color.White)
                     }
                 }

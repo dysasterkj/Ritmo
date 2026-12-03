@@ -19,6 +19,7 @@ object PublicFiles {
         "webm" -> "audio/webm"
         "opus", "ogg" -> "audio/ogg"
         "mp3" -> "audio/mpeg"
+        "wav" -> "audio/x-wav"
         else -> "audio/mp4"
     }
 

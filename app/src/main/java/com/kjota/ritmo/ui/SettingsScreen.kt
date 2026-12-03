@@ -390,7 +390,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 var smsg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
                 var exporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-                Text("Videos descargados: ${vids.size} (se guardan en Películas/Ritmo, visibles en tu galería y explorador).", color = Pal.Dim, fontSize = 12.sp)
+                Text("Videos offline: ${vids.size} (privados en la app; los "Local" van a Películas/Ritmo).", color = Pal.Dim, fontSize = 12.sp)
                 GreenPill("Abrir carpeta de videos") {
                     if (!com.kjota.ritmo.data.PublicFiles.openFolder(sctx, com.kjota.ritmo.data.PublicFiles.VIDEO)) smsg = "No pude abrir la carpeta"
                 }

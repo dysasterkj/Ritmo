@@ -168,8 +168,9 @@ fun rememberVideoState(vm: MainViewModel): VideoState {
         st.loading = true
         st.error = null
         try {
-            val (v, a) = YouTube.videoUrls(t.id, height)
-            val http = DefaultHttpDataSource.Factory()
+            val offline = com.kjota.ritmo.data.Library.videoFile(t.id)
+            val (v, a) = if (offline != null) android.net.Uri.fromFile(offline).toString() to null else YouTube.videoUrls(t.id, height)
+            val http = if (offline != null) androidx.media3.datasource.DefaultDataSource.Factory(ctx) else DefaultHttpDataSource.Factory()
                 .setUserAgent(UA)
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15_000)

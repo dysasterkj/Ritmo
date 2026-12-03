@@ -908,8 +908,27 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         else _messages.tryEmit("Ya está descargada")
     }
 
-    fun downloadVideo(t: Track) {
-        _messages.tryEmit(if (Downloads.enqueueVideo(app, t)) "Descargando video… (Películas/Ritmo)" else "El video ya está descargado o en curso")
+    /** Pide elegir cómo descargar (offline / local / ambos, formato y calidad). Lo muestra [com.kjota.ritmo.ui.DownloadHost]. */
+    class DownloadAsk(val tracks: List<Track>, val video: Boolean)
+    private val _downloadAsk = MutableStateFlow<DownloadAsk?>(null)
+    val downloadAsk: StateFlow<DownloadAsk?> = _downloadAsk.asStateFlow()
+    fun askDownload(tracks: List<Track>, video: Boolean = false) { if (tracks.isNotEmpty()) _downloadAsk.value = DownloadAsk(tracks, video) }
+    fun cancelDownloadAsk() { _downloadAsk.value = null }
+
+    fun startDownload(tracks: List<Track>, o: Downloads.Opts) {
+        var n = 0
+        if (!o.video && o.offline) n += Downloads.enqueue(app, *tracks.toTypedArray())
+        if (o.video || o.local) {
+            val jo = if (o.video) o else o.copy(offline = false)
+            for (t in tracks) if (Downloads.enqueueJob(app, t, jo)) n++
+        }
+        _messages.tryEmit(
+            when {
+                n == 0 -> "Ya estaba descargado o en curso"
+                n == 1 -> "Descargando…"
+                else -> "Descargando $n…"
+            }
+        )
     }
 
     /** Al tocar el logo: pone a sonar una canción al azar de tu música (o de Inicio si aún no tienes). */

@@ -115,3 +115,7 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Perfiles: `ui/ProfileFace.kt` (`AvatarView`, `ProfileFace`, `ProfileDialog` para crear/editar: letra, foto, íconos, símbolos; spec en prefs `av_<id>`). Mini reproductor: botón X = `vm.closePlayer()` (detiene, vacía la cola y borra la sesión guardada).
 - Tocar el logo de Inicio también llama `vm.playRandom()` (canción al azar de favoritas/descargas/recientes/Inicio).
 - Descargadas (LibraryScreen): icono de carpeta con menú: abrir carpeta de música (copia lo nuevo a Música/Ritmo y la abre) o de videos.
+
+## Descargas con opciones y modo auto (dic 2026)
+- Todo "Descargar" llama `vm.askDownload(tracks, video)` → `ui/DownloadDialog.kt` (`DownloadHost`, en RitmoRoot y CarScreen): Audio/Video, **Offline** (privado: `filesDir/music`, o `filesDir/videos` vía `Library.videoFile`, suena/ve sin conexión), **Local** (archivo público Música/Ritmo o Películas/Ritmo; pide formato y calidad) o **Ambos**. `vm.startDownload` encola: audio offline por la cola de siempre, el resto como `Downloads.Opts/Job` (`enqueueJob`, `DownloadService.downloadJob`, claves de progreso "v:<id>"/"a:<id>"). Local audio usa `-x --audio-format` (ffmpeg). Playlists/álbumes/artista descargan todo con el mismo diálogo.
+- VideoScreen prefiere el video offline si existe. Letra: adelanto 600 ms y línea activa centrada según el alto real. CarScreen: letra y video a pantalla completa (`LyricsFullScreen`/`VideoFullScreen`).

@@ -381,7 +381,7 @@ fun TrackActionsSheet(
             Item(Icons.Rounded.Radio, "Comenzar mix") { vm.playFromSearch(t) }
             Item(Icons.Rounded.Favorite, if (liked) "Quitar de favoritas" else "Guardar en favoritas") { vm.toggleLike(t) }
             if (downloaded) Item(Icons.Rounded.Delete, "Eliminar descarga") { vm.removeDownload(t) }
-            else if (prog[t.id] == null) Item(Icons.Rounded.Download, "Descargar") { vm.download(t) }
+            else if (prog[t.id] == null) Item(Icons.Rounded.Download, "Descargar") { vm.askDownload(listOf(t)) }
             Item(Icons.Rounded.Person, "Ir al artista") { onArtist(t.mainArtist) }
             if (!isCur) Item(Icons.Rounded.Close, "Quitar de la fila") { vm.removeFromQueue(index) }
             Item(Icons.Rounded.Block, "No recomendar este artista") { vm.dislike(t) }

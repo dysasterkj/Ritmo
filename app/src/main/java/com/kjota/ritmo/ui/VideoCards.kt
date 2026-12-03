@@ -76,7 +76,7 @@ fun TrackMenu(
         if (downloaded) {
             MenuItem("Eliminar descarga", Icons.Rounded.Delete) { onDismiss(); vm.removeDownload(track) }
         } else if (percent == null && !isTv(androidx.compose.ui.platform.LocalContext.current)) {
-            MenuItem("Descargar", Icons.Rounded.Download) { onDismiss(); vm.download(track) }
+            MenuItem("Descargar", Icons.Rounded.Download) { onDismiss(); vm.askDownload(listOf(track)) }
         }
         MenuItem("Ver video", Icons.Rounded.Videocam) { onDismiss(); vm.watchVideo(track) }
         MenuItem("Agregar a playlist", Icons.Rounded.PlaylistAdd) { onDismiss(); onPickPlaylist(track) }

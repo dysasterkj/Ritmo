@@ -45,11 +45,11 @@ class DownloadService : Service() {
                     while (true) {
                         val t = Downloads.poll()
                         if (t != null) { downloadOne(t); continue }
-                        val v = Downloads.pollVideo()
-                        if (v != null) { downloadVideo(v); continue }
+                        val v = Downloads.pollJob()
+                        if (v != null) { downloadJob(v); continue }
                         working = false
                         // Si justo entró otra a la cola, se sigue trabajando.
-                        if (Downloads.hasPending() || Downloads.hasPendingVideo()) { working = true; continue } else break
+                        if (Downloads.hasPending() || Downloads.hasPendingJob()) { working = true; continue } else break
                     }
                 } finally {
                     working = false
@@ -86,19 +86,31 @@ class DownloadService : Service() {
         }
     }
 
-    private suspend fun downloadVideo(t: Track) {
+    private suspend fun downloadJob(j: Downloads.Job) {
+        val t = j.track
+        val o = j.o
+        val key = Downloads.keyOf(t, o.video)
         var ok = false
-        val dir = java.io.File(cacheDir, "vdl").also { it.mkdirs() }
+        val dir = java.io.File(cacheDir, "ldl/" + key.replace(':', '_')).also { it.deleteRecursively(); it.mkdirs() }
         try {
             Engine.awaitReady()
-            notify("Descargando video: ${t.title}")
-            val h = com.kjota.ritmo.data.Prefs.getLong(this, "video_h", 1080L).toInt()
+            notify((if (o.video) "Descargando video: " else "Descargando audio: ") + t.title)
             val req = YoutubeDLRequest("https://www.youtube.com/watch?v=${t.id}")
-            req.addOption(
-                "-f",
-                "bv*[height<=$h][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=$h][ext=mp4]/bv*[height<=$h]+ba/b[height<=$h]/b",
-            )
-            req.addOption("--merge-output-format", "mp4")
+            if (o.video) {
+                val h = if (o.quality > 0) o.quality else if (o.quality < 0) com.kjota.ritmo.data.Prefs.getLong(this, "video_h", 1080L).toInt() else 4320
+                val fmt = when (o.format) {
+                    "webm" -> "bv*[height<=$h][ext=webm]+ba[ext=webm]/bv*[height<=$h]+ba/b[height<=$h]/b"
+                    "mkv" -> "bv*[height<=$h]+ba/b[height<=$h]/b"
+                    else -> "bv*[height<=$h][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=$h][ext=mp4]/bv*[height<=$h]+ba/b[height<=$h]/b"
+                }
+                req.addOption("-f", fmt)
+                req.addOption("--merge-output-format", if (o.format == "webm" || o.format == "mkv") o.format else "mp4")
+            } else {
+                req.addOption("-f", "bestaudio/best")
+                req.addOption("-x")
+                req.addOption("--audio-format", o.format)
+                if (o.quality > 0 && o.format != "wav") req.addOption("--audio-quality", "${o.quality}K")
+            }
             req.addOption("-o", dir.absolutePath + "/%(id)s.%(ext)s")
             req.addOption("--no-playlist")
             req.addOption("--no-mtime")
@@ -106,18 +118,27 @@ class DownloadService : Service() {
             req.addOption("--no-warnings")
             req.addOption("--retries", 5)
             req.addOption("--socket-timeout", 30)
-            YoutubeDL.getInstance().execute(req, "v-" + t.id) { p, _, _ -> Downloads.setVideoProgress(t.id, p.toInt()) }
+            YoutubeDL.getInstance().execute(req, key) { p, _, _ -> Downloads.setJobProgress(key, p.toInt()) }
             val f = dir.listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == t.id && it.length() > 0 }
             if (f != null) {
-                ok = com.kjota.ritmo.data.PublicFiles.save(
-                    this, f, com.kjota.ritmo.data.PublicFiles.safeName(t.title) + "." + f.extension,
-                    com.kjota.ritmo.data.PublicFiles.mimeVideo(f.extension), video = true,
-                )
+                var saved = true
+                if (o.local) {
+                    saved = com.kjota.ritmo.data.PublicFiles.save(
+                        this, f, com.kjota.ritmo.data.PublicFiles.safeName(t.title) + "." + f.extension,
+                        if (o.video) com.kjota.ritmo.data.PublicFiles.mimeVideo(f.extension) else com.kjota.ritmo.data.PublicFiles.mimeAudio(f.extension),
+                        video = o.video,
+                    )
+                }
+                if (o.video && o.offline) {
+                    val dest = java.io.File(com.kjota.ritmo.data.Library.videosDir(), t.id + "." + f.extension)
+                    saved = (try { f.copyTo(dest, overwrite = true); true } catch (_: Throwable) { false }) && saved
+                }
+                ok = saved
             }
         } catch (_: Throwable) {
         } finally {
-            dir.listFiles()?.forEach { it.delete() }
-            Downloads.finishVideo(this, t.id, ok)
+            dir.deleteRecursively()
+            Downloads.finishJob(this, key, j, ok)
         }
     }
 
