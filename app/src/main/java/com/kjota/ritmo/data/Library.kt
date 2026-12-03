@@ -11,6 +11,8 @@ import java.util.UUID
 
 data class LibraryState(
     val liked: List<Track> = emptyList(),
+    /** 👍 Me gusta: ayuda a recomendar, pero NO es favorita (favoritas = corazón = `liked`). */
+    val thumbs: List<Track> = emptyList(),
     val downloads: List<Track> = emptyList(),
     val recent: List<Track> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
@@ -57,6 +59,11 @@ object Library {
 
     // ---- Favoritas ----
     fun isLiked(id: String) = _state.value.liked.any { it.id == id }
+    fun isThumbed(id: String) = _state.value.thumbs.any { it.id == id }
+    fun toggleThumb(t: Track) = update { s ->
+        if (s.thumbs.any { it.id == t.id }) s.copy(thumbs = s.thumbs.filterNot { it.id == t.id })
+        else s.copy(thumbs = listOf(t) + s.thumbs)
+    }
 
     fun toggleLike(t: Track) = update { s ->
         if (s.liked.any { it.id == t.id }) s.copy(liked = s.liked.filterNot { it.id == t.id })
@@ -135,6 +142,7 @@ object Library {
         try {
             val o = JSONObject()
                 .put("liked", s.liked.toJsonArray())
+                .put("thumbs", s.thumbs.toJsonArray())
                 .put("downloads", s.downloads.toJsonArray())
                 .put("recent", s.recent.toJsonArray())
                 .put("playlists", JSONArray().also { arr ->
@@ -163,6 +171,7 @@ object Library {
             }
             LibraryState(
                 liked = o.optJSONArray("liked").toTracks(),
+                thumbs = o.optJSONArray("thumbs").toTracks(),
                 downloads = o.optJSONArray("downloads").toTracks(),
                 recent = o.optJSONArray("recent").toTracks(),
                 playlists = playlists,

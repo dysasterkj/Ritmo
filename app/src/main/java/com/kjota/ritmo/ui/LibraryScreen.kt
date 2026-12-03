@@ -42,8 +42,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,7 +100,7 @@ fun LibraryScreen(vm: MainViewModel, onOpen: (String) -> Unit, onImport: () -> U
         }
         item {
             CollectionRow(
-                title = "Canciones que te gustan", subtitle = "${lib.liked.size} canciones",
+                title = "Favoritas", subtitle = "${lib.liked.size} canciones",
                 icon = { GradientIcon(listOf(Pal.Violet, Pal.Blue), Icons.Rounded.Favorite, Modifier.size(60.dp), 14) },
                 onClick = { onOpen("liked") },
             )
@@ -185,7 +183,7 @@ fun CollectionScreen(
     val lib by vm.lib.collectAsStateWithLifecycle()
     val playlist = lib.playlists.firstOrNull { it.id == collectionId }
     val (title, tracks) = when (collectionId) {
-        "liked" -> "Canciones que te gustan" to lib.liked
+        "liked" -> "Favoritas" to lib.liked
         "downloads" -> "Descargadas" to lib.downloads
         "recent" -> "Escuchadas recientemente" to lib.recent
         else -> (playlist?.name ?: "Playlist") to (playlist?.tracks ?: emptyList())

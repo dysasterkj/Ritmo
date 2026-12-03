@@ -449,7 +449,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         val token = Taste.dislike(t)
         val prevShelves = _shelves.value
         val wasLiked = Library.isLiked(t.id)
+        val wasThumb = Library.isThumbed(t.id)
         if (wasLiked) Library.toggleLike(t)
+        if (wasThumb) Library.toggleThumb(t)
         val c = controller ?: return
         val cur = c.currentMediaItemIndex
         for (i in c.mediaItemCount - 1 downTo cur + 1) {
@@ -465,6 +467,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         _undo.tryEmit(UndoEvent("Listo, no te sugeriremos más a ${t.mainArtist}") {
             Taste.restore(token)
             if (wasLiked && !Library.isLiked(t.id)) Library.toggleLike(t)
+            if (wasThumb && !Library.isThumbed(t.id)) Library.toggleThumb(t)
             if (_shelves.value.size <= prevShelves.size) _shelves.value = prevShelves
             radioFor = null
         })
@@ -545,7 +548,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
                 val mode = _qMode.value
                 val lib = Library.state.value
-                val libAll = (lib.liked + lib.recent + lib.downloads)
+                val libAll = (lib.liked + lib.thumbs + lib.recent + lib.downloads)
                 val known = libAll.map { it.mainArtist.lowercase().trim() }.toSet()
                 fun isKnown(t: Track) = t.mainArtist.lowercase().trim() in known
                 fun clean(list: List<Track>): List<Track> = list
@@ -852,6 +855,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ Biblioteca
 
+    /** 👍 Me gusta: solo afina las recomendaciones (no va a Favoritas ni se descarga sola). */
+    fun toggleThumb(t: Track) {
+        Library.toggleThumb(t)
+    }
+
+    /** ❤ Favorita: entra a la lista Favoritas (y se descarga sola si está activado en Ajustes). */
     fun toggleLike(t: Track) {
         Library.toggleLike(t)
         com.kjota.ritmo.widget.WidgetUpdater.refresh(app)
@@ -934,7 +943,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Al tocar el logo: pone a sonar una canción al azar de tu música (o de Inicio si aún no tienes). */
     fun playRandom() {
         val l = lib.value
-        var pool = (l.liked + l.downloads + l.recent).distinctBy { it.id }
+        var pool = (l.liked + l.thumbs + l.downloads + l.recent).distinctBy { it.id }
         if (pool.isEmpty()) pool = shelves.value.flatMap { it.tracks }.distinctBy { it.id }
         if (pool.isEmpty()) { _messages.tryEmit("Aún no hay canciones para elegir"); return }
         val picked = pool.shuffled()

@@ -394,28 +394,8 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 GreenPill("Abrir carpeta de videos") {
                     if (!com.kjota.ritmo.data.PublicFiles.openFolder(sctx, com.kjota.ritmo.data.PublicFiles.VIDEO)) smsg = "No pude abrir la carpeta"
                 }
-                GreenPill(if (exporting) "Copiando…" else "Copiar canciones a Música/Ritmo") {
-                    if (!exporting) {
-                        exporting = true
-                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            var n = 0
-                            val done = com.kjota.ritmo.data.PublicFiles.exportedIds(sctx)
-                            for (t in lib.downloads) {
-                                if (t.id in done) continue
-                                val f = Library.localFile(t.id) ?: continue
-                                if (com.kjota.ritmo.data.PublicFiles.save(
-                                        sctx, f, com.kjota.ritmo.data.PublicFiles.safeName(t.title) + "." + f.extension,
-                                        com.kjota.ritmo.data.PublicFiles.mimeAudio(f.extension), video = false,
-                                    )
-                                ) { com.kjota.ritmo.data.PublicFiles.markExported(sctx, t.id); n++ }
-                            }
-                            smsg = if (n > 0) "Copiadas $n canciones a Música/Ritmo" else "No hay canciones nuevas por copiar"
-                            exporting = false
-                        }
-                    }
-                }
-                GreenPill("Abrir carpeta de música") {
-                    if (!com.kjota.ritmo.data.PublicFiles.openFolder(sctx, com.kjota.ritmo.data.PublicFiles.MUSIC)) smsg = "No pude abrir la carpeta (copia canciones primero)"
+                GreenPill("Abrir canciones descargadas") {
+                    if (!com.kjota.ritmo.data.PublicFiles.openFolder(sctx, com.kjota.ritmo.data.PublicFiles.MUSIC)) smsg = "Aún no hay canciones \"Local\" descargadas (se crean al descargar con la opción Local)"
                 }
                 if (smsg.isNotEmpty()) Text(smsg, color = Color.White, fontSize = 13.sp)
                 if (lib.downloads.isNotEmpty()) {

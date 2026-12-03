@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,8 +28,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -220,49 +219,55 @@ fun PlaylistPicker(track: Track, vm: MainViewModel, onDismiss: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xF2151A22),
-        title = { Text("Agregar a playlist", color = Color.White, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (creating) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        singleLine = true,
-                        label = { Text("Nombre de la playlist") },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(onClick = {
-                        vm.createPlaylist(name, track)
-                        onDismiss()
-                    }) { Text("Crear y agregar", color = Pal.Green) }
-                } else {
-                    TextButton(onClick = { creating = true }) {
-                        Icon(Icons.Rounded.Add, null, tint = Pal.Green)
-                        Box(Modifier.size(8.dp))
-                        Text("Nueva playlist", color = Pal.Green)
-                    }
-                }
-                lib.playlists.forEach { p ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { vm.addToPlaylist(p.id, track); onDismiss() }
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(p.name, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1,
-                            overflow = TextOverflow.Ellipsis)
-                        Text("${p.tracks.size}", color = Pal.Dim, fontSize = 13.sp)
-                    }
+    GlassDialog(onDismiss) {
+        Text("Agregar a playlist", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        Text(track.title, color = Pal.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(14.dp))
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (creating) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text("Nombre de la playlist") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                GlassPrimary("Crear y agregar") { vm.createPlaylist(name, track); onDismiss() }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Pal.Green.copy(alpha = 0.16f))
+                        .clickable { creating = true }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GradientIcon(listOf(Pal.Green, Pal.Blue), Icons.Rounded.Add, Modifier.size(40.dp), 12)
+                    Box(Modifier.size(12.dp))
+                    Text("Nueva playlist", color = Pal.Green, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar", color = Color.White) } },
-    )
+            lib.playlists.forEach { p ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .clickable { vm.addToPlaylist(p.id, track); onDismiss() }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GradientIcon(listOf(Pal.Orange, Pal.Pink), Icons.Rounded.QueueMusic, Modifier.size(40.dp), 12)
+                    Box(Modifier.size(12.dp))
+                    Text(p.name, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp)
+                    Text("${p.tracks.size}", color = Pal.Dim, fontSize = 13.sp)
+                }
+            }
+        }
+        Box(Modifier.size(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            GlassGhost("Cerrar", onDismiss)
+        }
+    }
 }
 
 @Composable

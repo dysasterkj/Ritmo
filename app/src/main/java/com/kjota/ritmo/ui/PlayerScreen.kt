@@ -55,8 +55,6 @@ import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -165,6 +163,7 @@ fun PlayerScreen(
         // Ventana baja (pantalla dividida, p. ej. con Waze): todo más chico y el área central se adapta.
         val compact = with(androidx.compose.ui.platform.LocalDensity.current) { rootH.toDp() } < 600.dp
         val liked = lib.liked.any { it.id == t.id }
+        val thumbed = lib.thumbs.any { it.id == t.id }
         val downloaded = lib.downloads.any { it.id == t.id }
         val percent = prog[t.id]
         val curPos = if (vOn) video!!.pos else now.positionMs
@@ -207,7 +206,10 @@ fun PlayerScreen(
                 if (compact) {
                     // En ventana baja los chips se ocultan: Me gusta / No me gusta pasan arriba.
                     IconButton(onClick = { vm.toggleLike(t) }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.ThumbUp, "Me gusta", tint = if (liked) Pal.Green else Color.White, modifier = Modifier.size(20.dp))
+                        Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorita (agregar a Favoritas)", tint = if (liked) Pal.Pink else Color.White, modifier = Modifier.size(20.dp))
+                    }
+                    IconButton(onClick = { vm.toggleThumb(t) }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.ThumbUp, "Me gusta (mejora tus recomendaciones)", tint = if (thumbed) Pal.Green else Color.White, modifier = Modifier.size(20.dp))
                     }
                     IconButton(onClick = { vm.dislike(t) }, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Rounded.ThumbDown, "No me gusta", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -360,12 +362,20 @@ fun PlayerScreen(
                     Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { vm.toggleLike(t) }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
-                        Icon(Icons.Rounded.ThumbUp, "Me gusta", tint = if (liked) Pal.Green else Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
+                    IconButton(onClick = { vm.toggleThumb(t) }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
+                        Icon(Icons.Rounded.ThumbUp, "Me gusta (mejora tus recomendaciones)", tint = if (thumbed) Pal.Green else Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
                     }
                     Box(Modifier.width(1.dp).height(22.dp).background(Color.White.copy(alpha = 0.25f)))
                     IconButton(onClick = { vm.dislike(t) }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
-                        Icon(Icons.Rounded.ThumbDown, "No me gusta", tint = Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
+                        Icon(Icons.Rounded.ThumbDown, "No me gusta (no vuelve a sonar ni su artista)", tint = Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
+                    }
+                }
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { vm.toggleLike(t) }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
+                        Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorita (agregar a Favoritas)", tint = if (liked) Pal.Pink else Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
                     }
                 }
                 ActionChip("Guardar", false, { onPickPlaylist(t) }) { Icon(Icons.Rounded.PlaylistAdd, null, tint = it, modifier = Modifier.size(22.dp)) }
