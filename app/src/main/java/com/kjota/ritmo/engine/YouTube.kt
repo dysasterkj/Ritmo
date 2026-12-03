@@ -201,6 +201,22 @@ object YouTube {
         if (!videoWords.containsMatchIn(t.title) && !t.title.contains(" - ") && !t.title.contains("|")) { twins[id] = id; return id }
         val (artist, title) = com.kjota.ritmo.engine.Lyrics.guessArtistAndTitle(t)
         var found = id
+        val want0 = title.lowercase().replace(tidy, "")
+        val wantArtist = artist.lowercase().replace(tidy, "")
+        // 1) YouTube Music, filtro "Canciones": versión de estudio oficial (rápido, sin Python)
+        try {
+            val cands = InnerTube.musicSongs("$artist $title")
+            val best = cands.filter { c ->
+                val ct = c.title.lowercase().replace(tidy, "")
+                val ca = c.artist.lowercase().replace(tidy, "")
+                val titleOk = ct.isNotEmpty() && (ct.contains(want0) || want0.contains(ct))
+                val artistOk = wantArtist.isEmpty() || ca.contains(wantArtist.take(8)) || wantArtist.contains(ca.take(8).ifEmpty { "\u0000" })
+                val durOk = t.durationSec <= 0 || c.durSec <= 0 || kotlin.math.abs(c.durSec - t.durationSec) <= 90
+                titleOk && artistOk && durOk
+            }.minByOrNull { c -> if (t.durationSec > 0 && c.durSec > 0) kotlin.math.abs(c.durSec - t.durationSec) else 0 }
+            if (best != null) { twins[id] = best.id; return best.id }
+        } catch (_: Throwable) { }
+        // 2) Respaldo: búsqueda normal con yt-dlp
         try {
             val q = java.net.URLEncoder.encode("$artist $title", "UTF-8")
             val (_, entries) = kotlinx.coroutines.runBlocking {

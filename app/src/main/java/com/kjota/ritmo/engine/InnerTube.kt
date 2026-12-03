@@ -43,6 +43,65 @@ object InnerTube {
         return r.first
     }
 
+    class Song(val id: String, val title: String, val artist: String, val durSec: Int)
+
+    /**
+     * Búsqueda de YouTube Music filtrada por "Canciones": devuelve las versiones de ESTUDIO (audio oficial, sin intro ni silencios).
+     * Una sola petición HTTP, sin Python.
+     */
+    fun musicSongs(query: String): List<Song> {
+        return try {
+            val body = JSONObject()
+                .put("context", JSONObject().put("client", JSONObject()
+                    .put("clientName", "WEB_REMIX").put("clientVersion", "1.20241127.01.00").put("hl", "es").put("gl", "US")))
+                .put("query", query)
+                .put("params", "EgWKAQIIAWoKEAkQBRAKEAMQBA==")
+                .toString()
+            val c = URL("https://music.youtube.com/youtubei/v1/search?prettyPrint=false&key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30")
+                .openConnection() as HttpURLConnection
+            c.requestMethod = "POST"
+            c.connectTimeout = 4000
+            c.readTimeout = 6000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0")
+            c.setRequestProperty("Origin", "https://music.youtube.com")
+            c.setRequestProperty("X-YouTube-Client-Name", "67")
+            c.setRequestProperty("X-YouTube-Client-Version", "1.20241127.01.00")
+            c.outputStream.use { it.write(body.toByteArray()) }
+            if (c.responseCode != 200) return emptyList()
+            val root = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val out = ArrayList<Song>()
+            fun walk(n: Any?) {
+                when (n) {
+                    is JSONObject -> {
+                        n.optJSONObject("musicResponsiveListItemRenderer")?.let { item ->
+                            val txt = item.toString()
+                            val vid = Regex("\"videoId\":\"([A-Za-z0-9_-]{11})\"").find(txt)?.groupValues?.get(1)
+                            val cols = item.optJSONArray("flexColumns")
+                            fun runs(i: Int): List<String> {
+                                val r = cols?.optJSONObject(i)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+                                    ?.optJSONObject("text")?.optJSONArray("runs") ?: return emptyList()
+                                return (0 until r.length()).map { r.optJSONObject(it)?.optString("text") ?: "" }
+                            }
+                            val title = runs(0).firstOrNull().orEmpty()
+                            val meta = runs(1)
+                            val dur = meta.lastOrNull()?.let { Regex("^(\\d+):(\\d\\d)$").find(it.trim()) }
+                                ?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() } ?: 0
+                            val artist = meta.firstOrNull { it.isNotBlank() && it.trim() != "•" && it.trim() != "Canción" && it.trim() != "Song" }.orEmpty()
+                            if (vid != null && title.isNotBlank()) out.add(Song(vid, title, artist, dur))
+                        }
+                        val k = n.keys()
+                        while (k.hasNext()) walk(n.opt(k.next()))
+                    }
+                    is org.json.JSONArray -> for (i in 0 until n.length()) walk(n.opt(i))
+                }
+            }
+            walk(root)
+            out
+        } catch (_: Throwable) { emptyList() }
+    }
+
     private fun player(id: String): Pair<JSONObject?, String> {
         return try {
             val body = JSONObject()
