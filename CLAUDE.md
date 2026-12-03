@@ -119,3 +119,7 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 ## Descargas con opciones y modo auto (dic 2026)
 - Todo "Descargar" llama `vm.askDownload(tracks, video)` → `ui/DownloadDialog.kt` (`DownloadHost`, en RitmoRoot y CarScreen): Audio/Video, **Offline** (privado: `filesDir/music`, o `filesDir/videos` vía `Library.videoFile`, suena/ve sin conexión), **Local** (archivo público Música/Ritmo o Películas/Ritmo; pide formato y calidad) o **Ambos**. `vm.startDownload` encola: audio offline por la cola de siempre, el resto como `Downloads.Opts/Job` (`enqueueJob`, `DownloadService.downloadJob`, claves de progreso "v:<id>"/"a:<id>"). Local audio usa `-x --audio-format` (ffmpeg). Playlists/álbumes/artista descargan todo con el mismo diálogo.
 - VideoScreen prefiere el video offline si existe. Letra: adelanto 600 ms y línea activa centrada según el alto real. CarScreen: letra y video a pantalla completa (`LyricsFullScreen`/`VideoFullScreen`).
+- ❤ = Favorita (`Library.liked`, lista "Favoritas", auto-descarga). 👍 = Me gusta (`Library.thumbs`, solo alimenta recomendaciones/pools, no es favorita). 👎 quita ambas.
+- `ui/Hints.kt`: `IconButton`/`Icon` propios (mismo paquete, NO importar los de material3 en ui/*.kt) con tooltip por pulsación larga usando la `contentDescription`.
+- `GlassDialog/GlassPrimary/GlassGhost` (DownloadDialog.kt): estilo de ventanas emergentes; usado en DownloadHost y PlaylistPicker.
+- Ajustes → Almacenamiento: "Abrir canciones descargadas" abre Música/Ritmo (ya no copia).
