@@ -96,6 +96,24 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 }
             }
             upd.message?.let { Text(it, color = Pal.Dim, fontSize = 13.sp) }
+            var notesOpen by remember { mutableStateOf(false) }
+            val notes = (if (rel != null) rel.notes else upd.installedNotes).trim()
+            val generic = notes.isEmpty() || notes.startsWith("APK listo")
+            Text(
+                if (rel != null) "Ver qué cambia en la nueva versión" else "Ver qué cambió en esta versión",
+                color = Pal.Dim, fontSize = 13.sp,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                modifier = Modifier.clickable { notesOpen = true; if (upd.installedNotes.isEmpty() && rel == null) Updater.checkAsync(ctx) }.padding(4.dp),
+            )
+            if (notesOpen) GlassDialog(onDismiss = { notesOpen = false }) {
+                Text(if (rel != null) "Novedades de ${rel.tag}" else "Novedades de tu versión", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                Text(
+                    if (generic) "Esta versión no trae detalle de cambios. Busca actualizaciones para cargarlo." else notes,
+                    color = Pal.Dim, fontSize = 15.sp, lineHeight = 21.sp,
+                    modifier = Modifier.height(260.dp).verticalScroll(rememberScrollState()),
+                )
+                GlassPrimary("Entendido") { notesOpen = false }
+            }
         }
 
         SettingsCard(
@@ -433,6 +451,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
     }
 }
 
+@Composable
 private fun SettingsCard(title: String, subtitle: String, content: @Composable () -> Unit) {
     // Los textos largos van en una ventana; los datos cortos (versión, tamaño…) se quedan visibles.
     val long = subtitle.length > 60

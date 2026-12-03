@@ -43,6 +43,7 @@ object Updater {
         val progress: Int = 0,
         val downloaded: Boolean = false,
         val message: String? = null,
+        val installedNotes: String = "",
     )
 
     private val _state = MutableStateFlow(State())
@@ -83,6 +84,12 @@ object Updater {
                     val b = o.optString("tag_name").trimStart('v', 'V').substringAfterLast('.').toIntOrNull() ?: 0
                     if (b > bestBuild) { bestBuild = b; json = o }
                 }
+                var mine = ""
+                val myBuild = installedBuild(app).toInt()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    if (o.optString("tag_name").trimStart('v', 'V').substringAfterLast('.').toIntOrNull() == myBuild) mine = o.optString("body")
+                }
                 val tag = json.optString("tag_name")
                 val build = tag.trimStart('v', 'V').substringAfterLast('.').toIntOrNull() ?: 0
                 var url = ""
@@ -102,6 +109,7 @@ object Updater {
                 _state.update {
                     it.copy(
                         checking = false,
+                        installedNotes = mine,
                         release = if (newer) Release(tag, build, url, size, json.optString("body")) else null,
                         downloaded = if (newer) it.downloaded && it.release?.tag == tag else false,
                         message = if (!newer && manual) "Ya tienes la última versión" else null,

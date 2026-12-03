@@ -133,3 +133,4 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - SongMenu "Denunciar": abre watch?v=ID en YouTube (no hay reporte propio).
 - Descarga automática solo con 👍 (prefs `thumb_dl`, `thumb_dl_asked`, diálogo de primera vez). Tooltips: `Tip`/`TipHost`/`tipClickable`; `tvClickable(shape, tip, onClick = …)` siempre con `onClick =` nombrado.
 - Versión de pista sin intro: `YouTube.audioTwin` busca primero en YouTube Music "Canciones" (`InnerTube.musicSongs`) y luego yt-dlp.
+- Novedades: el workflow usa el mensaje del último commit (sin trailers) como notas del Release; `Updater.State.installedNotes` + enlace "Ver qué cambió…" en Ajustes → Actualizaciones. Escribir mensajes de commit en español, con viñetas legibles para el usuario.
