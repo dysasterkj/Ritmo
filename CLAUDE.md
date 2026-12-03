@@ -123,3 +123,6 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - `ui/Hints.kt`: `IconButton`/`Icon` propios (mismo paquete, NO importar los de material3 en ui/*.kt) con tooltip por pulsación larga usando la `contentDescription`.
 - `GlassDialog/GlassPrimary/GlassGhost` (DownloadDialog.kt): estilo de ventanas emergentes; usado en DownloadHost y PlaylistPicker.
 - Ajustes → Almacenamiento: "Abrir canciones descargadas" abre Música/Ritmo (ya no copia).
+- `ui/SongMenu.kt`: menú único de canción (estilo YouTube Music) usado por TrackRow, VideoCard y la cola (`queueIndex`): tiles (a continuación / playlist / compartir), mix, fila, video, descargar, álbum (`ArtistScreen(openAlbum=…)`), artista, `CreditsScreen` (`YouTube.songInfo`: yt-dlp -J, créditos sacados de la descripción "Provided to YouTube by…"), fijar acceso directo (acción `com.kjota.ritmo.PLAY` en MainActivity), `SleepDialog`. No hay "Denunciar".
+- Pref `thumb_dl` (Ajustes → "Descargar mis Me gusta"): 👍 baja la canción offline (`vm.toggleThumb`). Inicio tiene estante "Te gustaron" (`lib.thumbs`).
+- `AlertDialog` y `DropdownMenu` de ui/ son versiones propias (vidrio) en DownloadDialog.kt: no importar los de material3.
