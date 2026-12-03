@@ -4,7 +4,7 @@
     android:background="@drawable/widget_bg" android:orientation="horizontal"
     android:gravity="center" android:padding="8dp">
     <ImageView android:id="@+id/w_cover" android:layout_width="0dp" android:layout_height="match_parent"
-        android:layout_weight="1" android:scaleType="centerCrop" android:src="@drawable/ic_w_note" />
+        android:layout_weight="1" android:scaleType="fitCenter" android:src="@drawable/ic_w_note" />
     <ImageButton android:id="@+id/w_play" android:layout_width="40dp" android:layout_height="40dp"
         android:layout_marginStart="8dp" android:background="@drawable/widget_btn_main" android:src="@drawable/ic_w_play"
         android:padding="8dp" android:contentDescription="Reproducir o pausar" />

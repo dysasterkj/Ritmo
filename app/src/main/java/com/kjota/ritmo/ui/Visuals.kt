@@ -351,6 +351,53 @@ fun DiscCover(
     }
 }
 
+/** CD pequeño (mini reproductor, cola): portada redonda que gira mientras suena y se frena al pausar. */
+@Composable
+fun MiniDisc(thumb: String, playing: Boolean, modifier: Modifier = Modifier) {
+    val angle = remember { mutableFloatStateOf(0f) }
+    val vel = remember { mutableFloatStateOf(0f) }
+    var failed by remember(thumb) { mutableStateOf(false) }
+    val playingNow by rememberUpdatedState(playing)
+    LaunchedEffect(Unit) {
+        var lastN = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            val n = androidx.compose.runtime.withFrameNanos { it }
+            val dt = ((n - lastN) / 1e9f).coerceIn(0f, 0.1f)
+            lastN = n
+            vel.floatValue += ((if (playingNow) 66f else 0f) - vel.floatValue) * min(1f, dt * 2.0f)
+            angle.floatValue = (angle.floatValue + vel.floatValue * dt) % 360f
+        }
+    }
+    Box(modifier.aspectRatio(1f)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = angle.floatValue; compositingStrategy = CompositingStrategy.Offscreen }
+                .clip(CircleShape)
+                .drawWithContent {
+                    drawContent()
+                    drawCircle(Color.Black, radius = size.minDimension * 0.07f, blendMode = BlendMode.Clear)
+                },
+        ) {
+            if (!failed) {
+                AsyncImage(
+                    model = thumb, contentDescription = null, contentScale = ContentScale.Crop,
+                    onError = { failed = true },
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.34f; scaleY = 1.34f },
+                )
+            } else {
+                CdFace(Modifier.fillMaxSize())
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2f
+            val c = Offset(size.width / 2f, size.height / 2f)
+            drawCircle(Color.White.copy(alpha = 0.18f), radius = r * 0.20f, center = c, style = Stroke(width = r * 0.06f))
+            drawCircle(Color.White.copy(alpha = 0.30f), radius = r - 1f, center = c, style = Stroke(width = 1.5f))
+        }
+    }
+}
+
 /** CD de los de antes: plata con reflejos, surcos y anillo del centro. */
 @Composable
 private fun CdFace(modifier: Modifier = Modifier) {
@@ -444,8 +491,9 @@ fun LightsButton(mode: Int, onClick: () -> Unit) {
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {
             androidx.compose.material3.Icon(
-                Icons.Rounded.AutoAwesome,
+                androidx.compose.ui.res.painterResource(com.kjota.ritmo.R.drawable.ic_disco_ball),
                 if (mode == 0) "Luces apagadas" else "Luces encendidas", tint = tint,
+                modifier = Modifier.height(26.dp).aspectRatio(1f),
             )
             if (tip > 0) {
                 androidx.compose.ui.window.Popup(

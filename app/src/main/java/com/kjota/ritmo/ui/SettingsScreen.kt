@@ -194,6 +194,64 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
             }
         }
 
+        run {
+            val bctx = androidx.compose.ui.platform.LocalContext.current
+            var restoreAsk by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            var bmsg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            val save = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+            ) { uri ->
+                if (uri != null) {
+                    bmsg = try {
+                        bctx.contentResolver.openOutputStream(uri)?.use { it.write(com.kjota.ritmo.data.Backup.build(bctx).toByteArray()) }
+                        "Respaldo guardado"
+                    } catch (_: Throwable) { "No se pudo guardar" }
+                }
+            }
+            val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri != null) {
+                    val txt = try { bctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (_: Throwable) { null }
+                    if (txt != null && txt.contains("\"app\"")) restoreAsk = txt else bmsg = "Ese archivo no es un respaldo de Ritmo"
+                }
+            }
+            SettingsCard("Respaldo", "Guarda tus favoritas, playlists, gustos y ajustes en un archivo. Tú eliges dónde: correo, Drive o el teléfono. No incluye el audio descargado.") {
+                GreenPill("Enviar por correo / Drive") {
+                    try {
+                        val f = com.kjota.ritmo.data.Backup.toCacheFile(bctx)
+                        val uri = androidx.core.content.FileProvider.getUriForFile(bctx, "${bctx.packageName}.fileprovider", f)
+                        val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .setType("application/json")
+                            .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Respaldo de Ritmo")
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        bctx.startActivity(android.content.Intent.createChooser(i, "Enviar respaldo").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Throwable) { bmsg = "No se pudo preparar el respaldo" }
+                }
+                Spacer(Modifier.height(8.dp))
+                GreenPill("Guardar en el teléfono") { save.launch(com.kjota.ritmo.data.Backup.suggestedName()) }
+                Spacer(Modifier.height(8.dp))
+                GreenPill("Restaurar desde archivo") { pick.launch(arrayOf("application/json", "*/*")) }
+                if (bmsg.isNotEmpty()) Text(bmsg, color = Pal.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+            restoreAsk?.let { txt ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { restoreAsk = null },
+                    title = { Text("Restaurar respaldo") },
+                    text = { Text("Reemplaza tus favoritas, playlists, gustos y ajustes de este perfil por los del archivo. La app se reinicia.") },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            restoreAsk = null
+                            if (com.kjota.ritmo.data.Backup.restore(bctx, txt)) com.kjota.ritmo.data.Profiles.restart(bctx)
+                            else bmsg = "El respaldo está dañado"
+                        }) { Text("Restaurar") }
+                    },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { restoreAsk = null }) { Text("Cancelar") } },
+                )
+            }
+        }
+
         SettingsCard("Video", "Calidad máxima al ver videos. Si va entrecortado, baja la calidad.") {
             ChipRow(listOf("360p", "480p", "720p", "1080p"), listOf(360, 480, 720, 1080).indexOf(vh)) {
                 vm.setVideoHeight(listOf(360, 480, 720, 1080)[it])

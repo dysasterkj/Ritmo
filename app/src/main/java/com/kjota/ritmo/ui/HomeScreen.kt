@@ -37,6 +37,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,7 +73,7 @@ private fun greeting(): String {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     vm: MainViewModel,
@@ -76,6 +89,12 @@ fun HomeScreen(
     val loading by vm.shelvesLoading.collectAsStateWithLifecycle()
     val mood by vm.mood.collectAsStateWithLifecycle()
     val upd by Updater.state.collectAsStateWithLifecycle()
+    val customMoods by vm.customMoods.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val homeScope = rememberCoroutineScope()
+    var moodDialog by remember { mutableStateOf(false) }
+    var moodDelete by remember { mutableStateOf<Int?>(null) }
+    val pickMood: (Int) -> Unit = { i -> vm.setMood(i); homeScope.launch { listState.animateScrollToItem(0) } }
 
     val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     val pullPx = with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
@@ -104,6 +123,7 @@ fun HomeScreen(
         },
     ) {
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize().graphicsLayer {
             translationY = (if (loading) 1f else pullState.distanceFraction.coerceIn(0f, 1.2f)) * pullPx
         },
@@ -146,7 +166,7 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(end = 8.dp),
             ) {
-                itemsIndexed(moodChips) { i, name ->
+                itemsIndexed(moodChips + customMoods.map { it.name }) { i, name ->
                     val sel = mood == i
                     Text(
                         name,
@@ -156,9 +176,25 @@ fun HomeScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .then(if (sel) Modifier.background(Pal.Green) else Modifier.glass(RoundedCornerShape(50), strength = 0.9f))
-                            .tvClickable(RoundedCornerShape(50)) { vm.setMood(i) }
+                            .combinedClickable(
+                                onClick = { vm.setMood(i) },
+                                onLongClick = { if (i >= moodChips.size) moodDelete = i },
+                            )
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
+                }
+                item {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .glass(RoundedCornerShape(50), strength = 0.9f)
+                            .tvClickable(RoundedCornerShape(50)) { moodDialog = true }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Add, "Crear estado de ánimo", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text(" Crear", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    }
                 }
             }
         }
@@ -195,12 +231,50 @@ fun HomeScreen(
             item { ShelfRow("Escuchado hace poco", recent, vm, now.track?.id, onPickPlaylist) { i -> vm.play(recent, i) } }
         }
 
-        shelves.firstOrNull()?.let { first ->
+        shelves.firstOrNull { !it.title.startsWith("Ranking") && it.title != "Nuevos lanzamientos" }?.let { first ->
             item(key = "hero") { MixHero(first.tracks) { vm.play(first.tracks.shuffled(), 0, radio = true) } }
         }
 
+        item(key = "moods") {
+            val tiles = (1..6).map { it to moodChips[it] } + customMoods.mapIndexed { k, m -> (moodChips.size + k) to m.name }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Estados de ánimo y momentos")
+                (tiles.map<Pair<Int, String>, Pair<Int, String>?> { it } + listOf<Pair<Int, String>?>(null)).chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { t ->
+                            if (t == null) {
+                                QuickTile(
+                                    "Crear el tuyo", Modifier.weight(1f), onClick = { moodDialog = true },
+                                    leading = { GradientIcon(listOf(Pal.Green, Pal.Violet), Icons.Rounded.Add, Modifier.size(56.dp), 0) },
+                                )
+                            } else {
+                                val (i, name) = t
+                                val icon = when (i) {
+                                    1 -> Icons.Rounded.Bolt; 2 -> Icons.Rounded.Spa; 3 -> Icons.Rounded.FitnessCenter
+                                    4 -> Icons.Rounded.Celebration; 5 -> Icons.Rounded.Favorite; 6 -> Icons.Rounded.DirectionsCar
+                                    else -> Icons.Rounded.EmojiEmotions
+                                }
+                                val cols = if (i % 2 == 0) listOf(Pal.Violet, Pal.Blue) else listOf(Pal.Green, Pal.Mint)
+                                QuickTile(
+                                    name, Modifier.weight(1f), onClick = { pickMood(i) },
+                                    leading = { GradientIcon(cols, icon, Modifier.size(56.dp), 0) },
+                                )
+                            }
+                        }
+                        if (pair.size == 1) Box(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
         shelves.forEachIndexed { idx, shelf ->
-            item(key = "${shelf.title}#$idx") { ShelfRow(shelf.title, shelf.tracks, vm, now.track?.id, onPickPlaylist) { i -> vm.play(shelf.tracks, i) } }
+            item(key = "${shelf.title}#$idx") {
+                if (shelf.title.startsWith("Ranking")) {
+                    RankingRow(shelf.title, shelf.tracks, now.track?.id) { i -> vm.play(shelf.tracks, i) }
+                } else {
+                    ShelfRow(shelf.title, shelf.tracks, vm, now.track?.id, onPickPlaylist) { i -> vm.play(shelf.tracks, i) }
+                }
+            }
         }
 
         if (loading && shelves.isEmpty()) item { Loader() }
@@ -218,6 +292,78 @@ fun HomeScreen(
             }
         }
     }
+    }
+    if (moodDialog) {
+        var mName by remember { mutableStateOf("") }
+        var mDesc by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { moodDialog = false },
+            title = { Text("Crear estado de ánimo") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = mName, onValueChange = { mName = it.take(24) }, singleLine = true,
+                        label = { Text("Nombre") }, placeholder = { Text("Ej.: Bienvenido, Feliz, Alegre") },
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = mDesc, onValueChange = { mDesc = it.take(60) }, singleLine = true,
+                        label = { Text("Qué música (opcional)") }, placeholder = { Text("Ej.: canciones alegres para bailar") },
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    enabled = mName.isNotBlank(),
+                    onClick = { vm.addMood(mName, mDesc); moodDialog = false; homeScope.launch { listState.animateScrollToItem(0) } },
+                ) { Text("Crear") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { moodDialog = false }) { Text("Cancelar") } },
+        )
+    }
+    moodDelete?.let { di ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { moodDelete = null },
+            title = { Text("Borrar “${customMoods.getOrNull(di - moodChips.size)?.name ?: ""}”") },
+            text = { Text("Se quita de tus estados de ánimo.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.removeMood(di); moodDelete = null }) { Text("Borrar") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { moodDelete = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+/** Ranking numerado en columnas de 4, como YouTube Music. */
+@Composable
+private fun RankingRow(title: String, tracks: List<Track>, currentId: String?, onPlay: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionTitle(title)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(tracks.chunked(4).withIndex().toList()) { (ci, col) ->
+                Column(Modifier.width(300.dp)) {
+                    col.forEachIndexed { j, t ->
+                        val idx = ci * 4 + j
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .tvClickable(RoundedCornerShape(10.dp)) { onPlay(idx) }
+                                .padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${idx + 1}", modifier = Modifier.width(30.dp),
+                                color = if (idx < 3) Pal.Green else Pal.Dim, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp,
+                            )
+                            Cover(t.thumb, Modifier.size(48.dp), 8)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(
+                                    t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold, color = if (t.id == currentId) Pal.Green else Color.White,
+                                )
+                                Text(t.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, color = Pal.Dim)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -84,3 +84,10 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - `ui/Visuals.kt`: `DiscCover` (carátula como CD que gira; arrastrar = DJ, busca hacia atrás/adelante, es seek, no scratch real; sin portada = CD clásico), `WaveBar` (progreso en ondas que reaccionan al audio), `AmbientLights` (modos Neutro → Chimenea → Fiesta, pref "ambient", colores de la portada vía `CoverPalette`), `skipSwipe` (deslizar fuera del disco = siguiente/anterior).
 - Transiciones: disco/mini/cola ligados a `closed` y `qFrac` (paralaje), spring críticamente amortiguado.
 - Android Auto: `PlaybackService` es `MediaLibraryService` (raíz Recientes/Favoritas/Descargas/Playlists, `onSetMediaItems` expande la lista que se mira, botón ❤ por comando `ritmo.like`). `res/xml/automotive_app_desc.xml` + meta-data `com.google.android.gms.car.application`. Al ser APK instalado a mano, Android Auto requiere "Fuentes desconocidas" (modo desarrollador). Sin probar en auto real.
+
+## Inicio ampliado, moods, widget CD y respaldo (dic 2026)
+- Inicio (mood 0) fija 3 estantes: "Nuevos lanzamientos" y dos "Ranking · …" (se dibujan numerados en columnas, `RankingRow`). Rejilla "Estados de ánimo y momentos" tras el hero.
+- Estados de ánimo propios: `data/Moods.kt` (moods.json por perfil), chip "+ Crear" y tile "Crear el tuyo"; pulsación larga en un chip propio = borrar. Índices: 0..6 fijos, 7+ propios (`moodChips.size + k`).
+- `MiniDisc` (Visuals.kt): CD redondo que gira en el mini reproductor y en la fila mini de la cola. Icono de luces = `ic_disco_ball` con tooltip por pulsación larga.
+- Widget: la carátula es un CD redondo (`WidgetUpdater.cd`); gira redibujando ~2,5 veces/s solo mientras suena y la pantalla está encendida (`partiallyUpdateAppWidget`); en pausa queda quieto.
+- Respaldo: `data/Backup.kt` (JSON único con library/taste/moods/búsquedas/prefs). Ajustes → Respaldo: compartir (correo/Drive vía FileProvider `cache/backup`), guardar en el teléfono (SAF) y restaurar (reinicia con `Profiles.restart`). No incluye audio.

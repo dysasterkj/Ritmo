@@ -8,6 +8,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.SweepGradient
 import android.graphics.drawable.BitmapDrawable
 import android.os.Handler
 import android.os.Looper
@@ -64,6 +71,88 @@ object WidgetUpdater {
             p.isPlaying,
         )
         refresh(ctx)
+        setSpinning(ctx.applicationContext, snap?.playing == true)
+    }
+
+    // ---- CD que gira (se redibuja unas veces por segundo mientras suena; en pausa queda quieto) ----
+    private var angle = 0f
+    private var spinning = false
+    private val main = Handler(Looper.getMainLooper())
+    private val spinTick = object : Runnable {
+        override fun run() {
+            val app = appCtx ?: return
+            if (!spinning) return
+            try {
+                val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                val src = lastCover
+                if (pm.isInteractive && src != null) {
+                    angle = (angle + 22f) % 360f
+                    val frame = cd(src, angle)
+                    val mgr = AppWidgetManager.getInstance(app)
+                    for (cls in listOf(RitmoWidgetSmall::class.java, RitmoWidgetMedium::class.java, RitmoWidgetLarge::class.java)) {
+                        for (id in mgr.getAppWidgetIds(ComponentName(app, cls))) {
+                            val rv = RemoteViews(app.packageName, layoutFor(mgr, id))
+                            rv.setImageViewBitmap(R.id.w_cover, frame)
+                            mgr.partiallyUpdateAppWidget(id, rv)
+                        }
+                    }
+                }
+            } catch (_: Throwable) { }
+            main.postDelayed(this, 400)
+        }
+    }
+    @Volatile private var appCtx: Context? = null
+
+    private fun setSpinning(app: Context, on: Boolean) {
+        appCtx = app
+        main.post {
+            if (on && !spinning) { spinning = true; main.postDelayed(spinTick, 400) }
+            else if (!on && spinning) { spinning = false; main.removeCallbacks(spinTick) }
+        }
+    }
+
+    /** CD redondo con la portada: agujero central, brillo en abanico que gira con el disco. */
+    private fun cd(src: Bitmap, deg: Float): Bitmap {
+        val s = 240
+        val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val r = s / 2f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        c.save()
+        c.clipPath(Path().apply { addCircle(r, r, r - 2f, Path.Direction.CW) })
+        c.rotate(deg, r, r)
+        c.drawBitmap(src, null, RectF(0f, 0f, s.toFloat(), s.toFloat()), p)
+        p.shader = SweepGradient(
+            r, r,
+            intArrayOf(0x00FFFFFF, 0x55FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x40FFFFFF, 0x00FFFFFF, 0x00FFFFFF),
+            null,
+        )
+        c.drawCircle(r, r, r, p)
+        p.shader = null
+        c.restore()
+        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        c.drawCircle(r, r, s * 0.07f, p)
+        p.xfermode = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.05f
+        p.color = 0x30FFFFFF
+        c.drawCircle(r, r, s * 0.17f, p)
+        p.strokeWidth = 3f
+        p.color = 0x55FFFFFF
+        c.drawCircle(r, r, r - 2f, p)
+        return out
+    }
+
+    private fun layoutFor(mgr: AppWidgetManager, id: Int): Int {
+        val o = mgr.getAppWidgetOptions(id)
+        val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+        val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 70)
+        return when {
+            h >= 210 -> R.layout.widget_large
+            h >= 110 -> R.layout.widget_medium
+            w < 170 -> R.layout.widget_mini
+            else -> R.layout.widget_small
+        }
     }
 
     fun refresh(ctx: Context) {
@@ -87,10 +176,14 @@ object WidgetUpdater {
         return try {
             val req = ImageRequest.Builder(app)
                 .data(Track(id, "", "", 0).thumb)
-                .size(360, 203)
+                .size(480, 270)
                 .allowHardware(false)
                 .build()
-            val bmp = (app.imageLoader.execute(req).drawable as? BitmapDrawable)?.bitmap
+            val raw = (app.imageLoader.execute(req).drawable as? BitmapDrawable)?.bitmap
+            val bmp = raw?.let {
+                val side = minOf(it.width, it.height)
+                Bitmap.createBitmap(it, (it.width - side) / 2, (it.height - side) / 2, side, side)
+            }
             if (bmp != null) { lastCoverId = id; lastCover = bmp }
             bmp
         } catch (_: Throwable) { null }
@@ -103,15 +196,7 @@ object WidgetUpdater {
         val ids = mgr.getAppWidgetIds(ComponentName(app, cls))
         for (id in ids) {
             // El diseño se elige por el tamaño real al que el usuario estiró el widget.
-            val o = mgr.getAppWidgetOptions(id)
-            val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-            val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 70)
-            val layout = when {
-                h >= 210 -> R.layout.widget_large
-                h >= 110 -> R.layout.widget_medium
-                w < 170 -> R.layout.widget_mini
-                else -> R.layout.widget_small
-            }
+            val layout = layoutFor(mgr, id)
             mgr.updateAppWidget(id, build(app, layout, s, bmp, liked))
         }
     }
@@ -120,7 +205,7 @@ object WidgetUpdater {
         val rv = RemoteViews(app.packageName, layout)
         rv.setTextViewText(R.id.w_title, s?.title ?: "Ritmo")
         rv.setTextViewText(R.id.w_artist, s?.artist ?: "Toca para elegir música")
-        if (bmp != null) rv.setImageViewBitmap(R.id.w_cover, bmp) else rv.setImageViewResource(R.id.w_cover, R.drawable.ic_w_note)
+        if (bmp != null) rv.setImageViewBitmap(R.id.w_cover, cd(bmp, angle)) else rv.setImageViewResource(R.id.w_cover, R.drawable.ic_w_note)
         rv.setImageViewResource(R.id.w_play, if (s?.playing == true) R.drawable.ic_w_pause else R.drawable.ic_w_play)
         rv.setImageViewResource(R.id.w_like, if (liked) R.drawable.ic_w_heart_on else R.drawable.ic_w_heart)
 

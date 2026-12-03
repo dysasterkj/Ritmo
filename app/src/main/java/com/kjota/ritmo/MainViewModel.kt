@@ -692,6 +692,32 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
 
+    private val _customMoods = MutableStateFlow(com.kjota.ritmo.data.Moods.load(app))
+    val customMoods: StateFlow<List<com.kjota.ritmo.data.Moods.M>> = _customMoods.asStateFlow()
+
+    /** Crea un estado de ánimo propio y lo activa de una vez. [desc] = qué tipo de música (si va vacío, se usa el nombre). */
+    fun addMood(name: String, desc: String) {
+        val n = name.trim().take(24)
+        if (n.isEmpty()) return
+        val l = _customMoods.value + com.kjota.ritmo.data.Moods.M(n, desc.trim().ifBlank { n })
+        _customMoods.value = l
+        com.kjota.ritmo.data.Moods.save(app, l)
+        setMood(moodChips.size + l.lastIndex)
+    }
+
+    fun removeMood(i: Int) {
+        val idx = i - moodChips.size
+        val cur = _customMoods.value
+        if (idx !in cur.indices) return
+        val l = cur.filterIndexed { k, _ -> k != idx }
+        _customMoods.value = l
+        com.kjota.ritmo.data.Moods.save(app, l)
+        when {
+            _mood.value == i -> { _mood.value = 0; loadShelves(force = true) }
+            _mood.value > i -> _mood.value = _mood.value - 1
+        }
+    }
+
     fun setMood(i: Int) {
         if (_mood.value == i) return
         _mood.value = i
@@ -765,7 +791,38 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
             }
 
-            val pool = if (mood == 0) generalPool else (moodPools[mood].orEmpty() + generalPool.shuffled().take(2))
+            val custom = mood - moodChips.size
+            val cm = if (custom >= 0) _customMoods.value.getOrNull(custom) else null
+            val pool = when {
+                mood == 0 -> generalPool
+                cm != null -> listOf(
+                    ShelfDef(cm.name, cm.query + " canciones"),
+                    ShelfDef("${cm.name} · Nuevo", cm.query + " nuevo"),
+                    ShelfDef("${cm.name} · Clásicos", cm.query + " clásicos"),
+                    ShelfDef("${cm.name} · Mix", cm.query + " mix"),
+                    ShelfDef("${cm.name} · Top", cm.query + " top éxitos"),
+                    ShelfDef("${cm.name} · Playlist", cm.query + " playlist"),
+                )
+                else -> moodPools[mood].orEmpty() + generalPool.shuffled().take(2)
+            }
+            if (mood == 0) {
+                val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                listOf(
+                    ShelfDef("Nuevos lanzamientos", "nuevos lanzamientos música $year"),
+                    ShelfDef("Ranking · Top Chile", "top canciones más escuchadas chile $year"),
+                    ShelfDef("Ranking · Top global", "top 50 global canciones más escuchadas $year"),
+                ).forEach { def ->
+                    val o = order++
+                    jobs.add(launch {
+                        gate.withPermit {
+                            try {
+                                val r = YouTube.search(def.query, 25).take(20)
+                                if (r.isNotEmpty()) publish(o, Shelf(def.title, r))
+                            } catch (_: Throwable) { }
+                        }
+                    })
+                }
+            }
             val previous = _shelves.value.map { it.title }.toSet()
             // Prefiere géneros que no se vieron en la pantalla anterior.
             val picks = (pool.filter { it.title !in previous }.shuffled() + pool.filter { it.title in previous }.shuffled())

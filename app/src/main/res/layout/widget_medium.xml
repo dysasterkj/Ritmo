@@ -4,7 +4,7 @@
     android:background="@drawable/widget_bg" android:orientation="horizontal"
     android:gravity="center_vertical" android:padding="12dp">
     <ImageView android:id="@+id/w_cover" android:layout_width="92dp" android:layout_height="92dp"
-        android:scaleType="centerCrop" android:src="@drawable/ic_w_note" />
+        android:scaleType="fitCenter" android:src="@drawable/ic_w_note" />
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
         android:orientation="vertical" android:layout_marginStart="12dp">
         <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"

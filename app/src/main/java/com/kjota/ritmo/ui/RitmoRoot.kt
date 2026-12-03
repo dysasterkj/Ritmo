@@ -374,7 +374,7 @@ private fun MiniPlayer(vm: MainViewModel, miniAlpha: () -> Float = { 1f }, onOpe
             Modifier.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(t.thumb, Modifier.size(44.dp), 10)
+            MiniDisc(t.thumb, now.isPlaying, Modifier.size(44.dp))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp, color = Color.White)

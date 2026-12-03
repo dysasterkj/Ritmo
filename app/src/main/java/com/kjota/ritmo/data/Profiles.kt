@@ -72,6 +72,11 @@ object Profiles {
     fun switchTo(ctx: Context, id: String) {
         if (id == currentId(ctx)) return
         sp(ctx).edit().putString("current", id).commit()
+        restart(ctx)
+    }
+
+    /** Reinicia la app (para cargar datos nuevos desde disco). */
+    fun restart(ctx: Context) {
         val app = ctx.applicationContext
         val i = app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

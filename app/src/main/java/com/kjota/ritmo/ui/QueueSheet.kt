@@ -483,10 +483,7 @@ private fun QueueMini(vm: MainViewModel, frac: Animatable<Float, AnimationVector
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = t.thumb, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
-        )
+        MiniDisc(t.thumb, now.isPlaying, Modifier.size(52.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(t.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(t.artist, color = Pal.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
