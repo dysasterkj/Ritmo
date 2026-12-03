@@ -287,7 +287,7 @@ fun CreditsScreen(track: Track, vm: MainViewModel, onClose: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(110.dp))
             }
         }
     }

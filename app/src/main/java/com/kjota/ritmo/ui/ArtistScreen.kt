@@ -3,6 +3,9 @@ package com.kjota.ritmo.ui
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,12 +54,15 @@ import com.kjota.ritmo.data.Track
 import com.kjota.ritmo.engine.YouTube
 
 /** Página del artista: canciones populares y álbumes / playlists. Se abre desde "Ir al artista". */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, onClose: () -> Unit) {
     var songs by remember { mutableStateOf<List<Track>?>(null) }
     var albums by remember { mutableStateOf<List<YouTube.AlbumRef>?>(null) }
     var album by remember { mutableStateOf<YouTube.AlbumRef?>(null) }
     var albumTracks by remember { mutableStateOf<List<Track>?>(null) }
+    var menuFor by remember { mutableStateOf<Track?>(null) }
+    var pickFor by remember { mutableStateOf<Track?>(null) }
 
     LaunchedEffect(artist) {
         val key = artist.lowercase().trim()
@@ -79,6 +85,8 @@ fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, o
         if (a != null) albumTracks = try { YouTube.playlistTracks(a.id) } catch (_: Throwable) { emptyList() }
     }
 
+    menuFor?.let { t -> SongMenu(t, vm, { menuFor = null }, { pickFor = it }) }
+    pickFor?.let { PlaylistPicker(it, vm) { pickFor = null } }
     Dialog(onDismissRequest = { if (album != null) album = null else onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Pal.Ink).statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -112,8 +120,11 @@ fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, o
                     itemsIndexed(list, key = { i, t -> "$i${t.id}" }) { i, t ->
                         Row(
                             Modifier.fillMaxWidth()
-                                .clickable { vm.play(list, i, radio = album == null); onClose() }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                .combinedClickable(
+                                    onClick = { vm.play(list, i, radio = album == null); onClose() },
+                                    onLongClick = { menuFor = t },
+                                )
+                                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AsyncImage(
@@ -125,6 +136,7 @@ fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, o
                                 Text(t.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(t.artist + " • " + formatTime(t.durationSec), color = Pal.Dim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            IconButton(onClick = { menuFor = t }) { Icon(Icons.Rounded.MoreVert, "Más opciones", tint = Pal.Dim) }
                         }
                     }
                     if (album == null) {

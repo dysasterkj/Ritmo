@@ -59,6 +59,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -164,6 +165,8 @@ fun PlayerScreen(
         val compact = with(androidx.compose.ui.platform.LocalDensity.current) { rootH.toDp() } < 600.dp
         val liked = lib.liked.any { it.id == t.id }
         val thumbed = lib.thumbs.any { it.id == t.id }
+        var songMenu by remember { mutableStateOf(false) }
+        if (songMenu) SongMenu(t, vm, { songMenu = false }, onPickPlaylist)
         val downloaded = lib.downloads.any { it.id == t.id }
         val percent = prog[t.id]
         val curPos = if (vOn) video!!.pos else now.positionMs
@@ -376,6 +379,14 @@ fun PlayerScreen(
                 ) {
                     IconButton(onClick = { vm.toggleLike(t) }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
                         Icon(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorita (agregar a Favoritas)", tint = if (liked) Pal.Pink else Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
+                    }
+                }
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { songMenu = true }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
+                        Icon(Icons.Rounded.MoreVert, "Más opciones de la canción", tint = Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
                     }
                 }
                 ActionChip("Guardar", false, { onPickPlaylist(t) }) { Icon(Icons.Rounded.PlaylistAdd, null, tint = it, modifier = Modifier.size(22.dp)) }
