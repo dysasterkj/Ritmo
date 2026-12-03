@@ -18,6 +18,8 @@ object Taste {
     private var file: File? = null
     private val ids = HashSet<String>()
     private val artists = HashSet<String>()
+    /** id -> (título, artista) de las canciones con 👎, para poder mostrarlas. */
+    private val meta = LinkedHashMap<String, Pair<String, String>>()
     private var words: List<String> = emptyList()
 
     private val _wordsText = MutableStateFlow(DEFAULT_WORDS)
@@ -42,6 +44,7 @@ object Taste {
                 val o = JSONObject(f.readText())
                 o.optJSONArray("ids")?.let { a -> for (i in 0 until a.length()) ids.add(a.getString(i)) }
                 o.optJSONArray("artists")?.let { a -> for (i in 0 until a.length()) artists.add(a.getString(i)) }
+                o.optJSONObject("meta")?.let { m -> m.keys().forEach { k -> val a = m.optJSONArray(k); if (a != null) meta[k] = a.optString(0) to a.optString(1) } }
                 if (o.has("words")) _wordsText.value = o.getString("words")
             }
         } catch (_: Throwable) { }
@@ -63,6 +66,7 @@ object Taste {
                     .put("ids", JSONArray(ids.toList()))
                     .put("artists", JSONArray(artists.toList()))
                     .put("words", _wordsText.value)
+                    .put("meta", JSONObject().also { m -> meta.forEach { (k, v) -> m.put(k, JSONArray().put(v.first).put(v.second)) } })
                     .toString()
             )
         } catch (_: Throwable) { }
@@ -71,6 +75,7 @@ object Taste {
     @Synchronized
     fun dislike(t: Track): Undo {
         val addedId = ids.add(t.id)
+        meta[t.id] = t.title to t.artist
         val a = norm(t.mainArtist)
         val addedArtist = a.length >= 3 && artists.add(a)
         _count.value = ids.size
@@ -81,7 +86,7 @@ object Taste {
 
     @Synchronized
     fun restore(u: Undo) {
-        if (u.addedId) ids.remove(u.id)
+        if (u.addedId) { ids.remove(u.id); meta.remove(u.id) }
         u.artist?.let { artists.remove(it) }
         _count.value = ids.size
         _rev.value++
@@ -90,7 +95,38 @@ object Taste {
 
     @Synchronized
     fun clearDislikes() {
-        ids.clear(); artists.clear(); _count.value = 0; _rev.value++; save()
+        ids.clear(); artists.clear(); meta.clear(); _count.value = 0; _rev.value++; save()
+    }
+
+    class Disliked(val id: String, val title: String, val artist: String)
+
+    @Synchronized
+    fun dislikedList(): List<Disliked> =
+        ids.map { Disliked(it, meta[it]?.first ?: "", meta[it]?.second ?: "") }.sortedBy { it.title.isEmpty() }
+
+    /** Quita el 👎 de una canción (y de su artista, si ya no queda otra canción de él con 👎). */
+    @Synchronized
+    fun undislike(id: String) {
+        ids.remove(id)
+        val a = meta[id]?.second?.let { norm(it.split(',', '&').first()) }
+        meta.remove(id)
+        if (a != null && meta.values.none { norm(it.second.split(',', '&').first()) == a }) artists.remove(a)
+        _count.value = ids.size; _rev.value++; save()
+    }
+
+    /** Rellena títulos de 👎 antiguos (guardados sin título) usando oEmbed de YouTube. */
+    suspend fun fillMissing() {
+        val missing = synchronized(this) { ids.filter { meta[it]?.first.isNullOrEmpty() } }
+        for (id in missing) {
+            try {
+                val txt = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    java.net.URL("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=$id").readText()
+                }
+                val o = JSONObject(txt)
+                synchronized(this) { meta[id] = o.optString("title") to o.optString("author_name").removeSuffix(" - Topic"); save() }
+                _rev.value += 0
+            } catch (_: Throwable) { }
+        }
     }
 
     @Synchronized

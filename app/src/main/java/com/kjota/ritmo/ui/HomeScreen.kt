@@ -127,6 +127,8 @@ fun HomeScreen(
             }
         },
     ) {
+    var party by remember { mutableStateOf(false) }
+    if (party) PartyOverlay { party = false }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -142,7 +144,9 @@ fun HomeScreen(
                     model = "file:///android_asset/ritmo_logo.gif",
                     contentDescription = "Ritmo",
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.height(46.dp).aspectRatio(724f / 241f),
+                    modifier = Modifier.height(46.dp).aspectRatio(724f / 241f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { party = true },
                 )
                 Box(Modifier.weight(1f))
                 IconButton(onClick = { vm.setCarMode(true) }) {
@@ -179,7 +183,10 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(end = 8.dp),
             ) {
-                itemsIndexed(moodChips + customMoods.map { it.name }) { i, name ->
+                // El estado de ánimo activo pasa al primer lugar; al quitarlo vuelve a su sitio.
+                val allMoods = (moodChips + customMoods.map { it.name }).withIndex().toList()
+                val ordered = allMoods.filter { it.index == mood } + allMoods.filter { it.index != mood }
+                itemsIndexed(ordered, key = { _, m -> m.index }) { _, (i, name) ->
                     val sel = mood == i
                     Text(
                         name,
@@ -353,17 +360,7 @@ private fun ProfileAvatar(onManage: () -> Unit) {
     val cur = profiles.firstOrNull { it.id == curId } ?: profiles.first()
     var open by remember { mutableStateOf(false) }
     Box {
-        Box(
-            Modifier
-                .padding(start = 4.dp, end = 2.dp)
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Pal.Green, Pal.Violet)))
-                .clickable { open = true },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(cur.name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-        }
+        ProfileFace(cur, 36.dp, modifier = Modifier.padding(start = 4.dp, end = 2.dp).clickable { open = true })
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             profiles.forEach { p ->
                 androidx.compose.material3.DropdownMenuItem(

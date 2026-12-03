@@ -97,3 +97,13 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Inicio abre con `home_cache.json` y NO vuelve a buscar solo (solo si no hay caché o es de una versión sin "Nuevos lanzamientos"). El indicador superior sale solo al deslizar (`manualRefresh`).
 - Encabezado: logo GIF animado `assets/ritmo_logo.gif` (coil-gif, `ImageDecoderDecoder` en `RitmoApp`) + modo auto + ajustes + `ProfileAvatar` (inicial del perfil, menú para cambiar de perfil).
 - Icono: adaptativo, primer plano `drawable-nodpi/ic_launcher_foreground.png` (arte al 62 %) sobre fondo negro; PNG clásicos en `mipmap-*dpi`.
+
+## Ajustes ampliados, perfiles con foto, fiesta (dic 2026)
+- 👎: `Taste` guarda `meta` (id → título/artista); Ajustes → Filtro de contenido muestra la lista con "Quitar 👎" (`dislikedList/undislike`; `fillMissing` rellena títulos antiguos con oEmbed).
+- Almacenamiento: barra (Ritmo / otros / libre vía StatFs), carpeta privada `filesDir/music`, lista de canciones con tamaño y "Borrar".
+- Respaldo: `Backup.markSaved/lastInfo` (prefs "ritmo_backup") muestra fecha y lugar del último respaldo; SAF se muestra con ruta legible.
+- Perfiles: foto en `filesDir/avatars/<id>.jpg` (256 px, recorte cuadrado), diálogo Editar (nombre, foto, eliminar); `ui/ProfileFace.kt` se usa en Ajustes y en el avatar de Inicio.
+- Widget: CD estático (sin giro). Bola disco (`LightsButton`): se mece como péndulo solo con luces activas.
+- Reproductor compacto: `compact` = alto de ventana < 600 dp (pantalla dividida): controles chicos, sin chips extra, el disco/letra/video se ajusta al alto disponible (`BoxWithConstraints`).
+- Tocar el logo de Inicio abre `ui/PartyOverlay.kt` (rayos, reflectores, confeti, eslogan aleatorio, ~5 s).
+- Chip de ánimo activo se muestra primero en la fila; al cambiar vuelve a su sitio.

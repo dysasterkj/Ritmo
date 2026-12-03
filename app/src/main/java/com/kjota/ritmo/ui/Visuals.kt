@@ -490,10 +490,26 @@ fun LightsButton(mode: Int, onClick: () -> Unit) {
                 },
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {
+            // Péndulo: la bola se mece de lado a lado solo cuando las luces están activas
+            var swing by remember { mutableStateOf(0f) }
+            LaunchedEffect(mode) {
+                if (mode == 0) { swing = 0f } else {
+                    val t0 = System.nanoTime()
+                    while (true) {
+                        androidx.compose.runtime.withFrameNanos { n ->
+                            val t = (n - t0) / 1e9
+                            swing = (kotlin.math.sin(t * 4.2) * 16.0).toFloat()
+                        }
+                    }
+                }
+            }
             androidx.compose.material3.Icon(
                 androidx.compose.ui.res.painterResource(com.kjota.ritmo.R.drawable.ic_disco_ball),
                 if (mode == 0) "Luces apagadas" else "Luces encendidas", tint = tint,
-                modifier = Modifier.height(26.dp).aspectRatio(1f),
+                modifier = Modifier.height(26.dp).aspectRatio(1f).graphicsLayer {
+                    rotationZ = swing
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                },
             )
             if (tip > 0) {
                 androidx.compose.ui.window.Popup(

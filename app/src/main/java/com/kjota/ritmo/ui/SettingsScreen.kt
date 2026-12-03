@@ -158,12 +158,63 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
 
         run {
             val pctx = androidx.compose.ui.platform.LocalContext.current
-            val plist = androidx.compose.runtime.remember { com.kjota.ritmo.data.Profiles.list(pctx) }
+            var refresh by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val plist = androidx.compose.runtime.remember(refresh) { com.kjota.ritmo.data.Profiles.list(pctx) }
             var addOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             var newName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             val curId = com.kjota.ritmo.data.Profiles.currentId(pctx)
             SettingsCard("Perfiles", "Cada perfil tiene sus propias favoritas, recientes y gustos. Sin cuenta ni contraseña. Al cambiar, la app se reinicia.") {
-                ChipRow(plist.map { it.name }, plist.indexOfFirst { it.id == curId }) { com.kjota.ritmo.data.Profiles.switchTo(pctx, plist[it].id) }
+                var avV by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                var editing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.kjota.ritmo.data.Profiles.P?>(null) }
+                var editName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+                val photo = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+                ) { uri -> val e = editing; if (uri != null && e != null) { com.kjota.ritmo.data.Profiles.setAvatar(pctx, e.id, uri); avV++ } }
+                plist.forEach { p ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        ProfileFace(p, 44.dp, avV)
+                        Text(
+                            p.name + if (p.id == curId) "  ✓ activo" else "",
+                            color = Color.White, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f).padding(start = 12.dp)
+                                .clickable { com.kjota.ritmo.data.Profiles.switchTo(pctx, p.id) },
+                        )
+                        Text("Editar", color = Pal.Green, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                            modifier = Modifier.clickable { editName = p.name; editing = p }.padding(8.dp))
+                    }
+                }
+                editing?.let { e ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { editing = null },
+                        title = { Text("Editar perfil") },
+                        text = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ProfileFace(e, 84.dp, avV)
+                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    Text("Cambiar foto", color = Pal.Green, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable { photo.launch("image/*") }.padding(6.dp))
+                                    Text("Quitar foto", color = Pal.Dim, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable { com.kjota.ritmo.data.Profiles.removeAvatar(pctx, e.id); avV++ }.padding(6.dp))
+                                }
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = editName, onValueChange = { editName = it.take(20) }, singleLine = true, label = { Text("Nombre") },
+                                )
+                                if (e.id != "p0" && e.id != curId) {
+                                    Text("Eliminar perfil", color = Color(0xFFFF6B6B), fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable {
+                                            com.kjota.ritmo.data.Profiles.delete(pctx, e.id); editing = null; refresh++
+                                        }.padding(6.dp))
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = {
+                                com.kjota.ritmo.data.Profiles.rename(pctx, e.id, editName); editing = null; refresh++
+                            }) { Text("Guardar") }
+                        },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { editing = null }) { Text("Cerrar") } },
+                    )
+                }
                 Text(
                     "Nuevo perfil",
                     color = Color(0xFF00210B), fontWeight = FontWeight.Bold,
@@ -197,6 +248,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
         run {
             val bctx = androidx.compose.ui.platform.LocalContext.current
             var restoreAsk by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            var lastBackup by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.kjota.ritmo.data.Backup.lastInfo(bctx)) }
             var bmsg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             val save = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
@@ -204,7 +256,10 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 if (uri != null) {
                     bmsg = try {
                         bctx.contentResolver.openOutputStream(uri)?.use { it.write(com.kjota.ritmo.data.Backup.build(bctx).toByteArray()) }
-                        "Respaldo guardado"
+                        val where = com.kjota.ritmo.data.Backup.readablePath(uri)
+                        com.kjota.ritmo.data.Backup.markSaved(bctx, where)
+                        lastBackup = com.kjota.ritmo.data.Backup.lastInfo(bctx)
+                        "Respaldo guardado en: $where"
                     } catch (_: Throwable) { "No se pudo guardar" }
                 }
             }
@@ -227,12 +282,18 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                             .putExtra(android.content.Intent.EXTRA_SUBJECT, "Respaldo de Ritmo")
                             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         bctx.startActivity(android.content.Intent.createChooser(i, "Enviar respaldo").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                        com.kjota.ritmo.data.Backup.markSaved(bctx, "Enviado por correo / Drive (${f.name})")
+                        lastBackup = com.kjota.ritmo.data.Backup.lastInfo(bctx)
                     } catch (_: Throwable) { bmsg = "No se pudo preparar el respaldo" }
                 }
                 Spacer(Modifier.height(8.dp))
                 GreenPill("Guardar en el teléfono") { save.launch(com.kjota.ritmo.data.Backup.suggestedName()) }
                 Spacer(Modifier.height(8.dp))
                 GreenPill("Restaurar desde archivo") { pick.launch(arrayOf("application/json", "*/*")) }
+                Text(
+                    lastBackup?.let { "Último respaldo: $it" } ?: "Último respaldo: todavía no has guardado ninguno",
+                    color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp),
+                )
                 if (bmsg.isNotEmpty()) Text(bmsg, color = Pal.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
             restoreAsk?.let { txt ->
@@ -288,6 +349,31 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
             )
             Spacer(Modifier.height(8.dp))
             Text("Canciones con 👎: $disliked", color = Pal.Dim, fontSize = 13.sp)
+            var showList by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(showList) { if (showList) com.kjota.ritmo.data.Taste.fillMissing() }
+            val rev by com.kjota.ritmo.data.Taste.rev.collectAsStateWithLifecycle()
+            if (disliked > 0) {
+                Text(
+                    if (showList) "Ocultar lista" else "Ver cuáles son",
+                    color = Pal.Green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { showList = !showList }.padding(vertical = 4.dp),
+                )
+            }
+            if (showList) {
+                val items = androidx.compose.runtime.remember(rev, disliked) { com.kjota.ritmo.data.Taste.dislikedList() }
+                items.forEach { d ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(d.title.ifEmpty { "Canción (${d.id})" }, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            if (d.artist.isNotEmpty()) Text(d.artist, color = Pal.Dim, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        Text(
+                            "Quitar 👎", color = Pal.Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { com.kjota.ritmo.data.Taste.undislike(d.id) }.padding(8.dp),
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(
                 "Borrar los 👎",
@@ -300,8 +386,47 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
             )
         }
 
-        SettingsCard("Almacenamiento", "${lib.downloads.size} canciones · ${formatSize(Library.usedBytes())} en el dispositivo") {
-            Text("Sin anuncios, sin cuentas y sin seguimiento. Todo se guarda solo en este dispositivo.", color = Pal.Dim, fontSize = 13.sp)
+        run {
+            val sctx = androidx.compose.ui.platform.LocalContext.current
+            val used = Library.usedBytes()
+            val stat = android.os.StatFs(sctx.filesDir.path)
+            val total = stat.totalBytes
+            val free = stat.availableBytes
+            var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            SettingsCard("Almacenamiento", "${lib.downloads.size} canciones descargadas · ${formatSize(used)}") {
+                val appFrac = (used.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                val othersFrac = ((total - free - used).toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                Row(
+                    Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)),
+                ) {
+                    if (appFrac > 0f) Box(Modifier.weight(appFrac.coerceAtLeast(0.01f)).fillMaxSize().background(Pal.Green))
+                    if (othersFrac > 0f) Box(Modifier.weight(othersFrac).fillMaxSize().background(Color.White.copy(alpha = 0.35f)))
+                    Box(Modifier.weight((1f - appFrac - othersFrac).coerceAtLeast(0.001f)).fillMaxSize())
+                }
+                Text("Ritmo: ${formatSize(used)} · Otros: ${formatSize((total - free - used).coerceAtLeast(0))} · Libre: ${formatSize(free)} de ${formatSize(total)}", color = Pal.Dim, fontSize = 12.sp)
+                Text("Carpeta: ${Library.musicDir().absolutePath}\n(es privada de la app: no se ve en el explorador de archivos; desinstalar Ritmo la borra)", color = Pal.Dim, fontSize = 12.sp)
+                if (lib.downloads.isNotEmpty()) {
+                    Text(
+                        if (open) "Ocultar canciones guardadas" else "Ver canciones guardadas",
+                        color = Pal.Green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { open = !open }.padding(vertical = 4.dp),
+                    )
+                }
+                if (open) {
+                    lib.downloads.forEach { t ->
+                        val size = Library.localFile(t.id)?.length() ?: 0L
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text("${t.artist} · ${formatSize(size)}", color = Pal.Dim, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                            Text("Borrar", color = Color(0xFFFF6B6B), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable { vm.removeDownload(t) }.padding(8.dp))
+                        }
+                    }
+                }
+                Text("Sin anuncios, sin cuentas y sin seguimiento. Todo se guarda solo en este dispositivo.", color = Pal.Dim, fontSize = 13.sp)
+            }
         }
     }
 }

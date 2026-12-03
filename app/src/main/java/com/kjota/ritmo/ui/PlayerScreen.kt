@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -159,6 +160,8 @@ fun PlayerScreen(
 
         if (t == null) return@Box
 
+        // Ventana baja (pantalla dividida, p. ej. con Waze): todo más chico y el área central se adapta.
+        val compact = with(androidx.compose.ui.platform.LocalDensity.current) { rootH.toDp() } < 600.dp
         val liked = lib.liked.any { it.id == t.id }
         val downloaded = lib.downloads.any { it.id == t.id }
         val percent = prog[t.id]
@@ -182,9 +185,9 @@ fun PlayerScreen(
                 }
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = if (compact) 16.dp else 24.dp, vertical = if (compact) 2.dp else 8.dp),
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (!compact) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
                         .size(width = 40.dp, height = 5.dp)
@@ -193,8 +196,8 @@ fun PlayerScreen(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, "Cerrar", tint = Color.White, modifier = Modifier.size(32.dp))
+                IconButton(onClick = onClose, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, "Cerrar", tint = Color.White, modifier = Modifier.size(if (compact) 26.dp else 32.dp))
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     ModeToggle(mode, onMode)
@@ -227,25 +230,26 @@ fun PlayerScreen(
                 }
                 Spacer(Modifier.height(10.dp))
             } else if (mode == 2) {
-                Spacer(Modifier.weight(0.5f))
-                if (video != null) {
-                    VideoInline(vm, video, onFullscreen = onVideoFull)
-                } else {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Pal.Green, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    // El video queda grande pero encaja en el alto disponible (16:9).
+                    val w = minOf(maxWidth, maxHeight * (16f / 9f))
+                    if (video != null) {
+                        Box(Modifier.width(w)) { VideoInline(vm, video, onFullscreen = onVideoFull) }
+                    } else {
+                        Box(Modifier.width(w).aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = Pal.Green, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
+                        }
                     }
                 }
-                Spacer(Modifier.weight(0.5f))
             } else {
-                Spacer(Modifier.weight(0.4f))
-
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val side = minOf(maxWidth, maxHeight)
                 // Carátula en marco de vidrio (recorta las franjas negras de la miniatura de YouTube)
                 var swipeX by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
                 var boxPx by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
                 Box(
                     Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
+                        .size(side)
                         .onSizeChanged { boxPx = it.width.toFloat() }
                         .graphicsLayer {
                             // Al minimizar, el disco viaja y se encoge hasta la carátula del mini reproductor (como YouTube Music).
@@ -285,9 +289,7 @@ fun PlayerScreen(
                     )
                 }
 
-                Spacer(Modifier.weight(0.4f))
-
-
+                }
             }
 
             if (mixState.mixing) {
@@ -323,15 +325,15 @@ fun PlayerScreen(
                     label = "titles",
                 ) { (title, artist) ->
                     Column(Modifier.fillMaxWidth()) {
-                        Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(artist, fontSize = 15.sp, color = Pal.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, fontSize = if (compact) 16.sp else 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                            maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+                        Text(artist, fontSize = if (compact) 12.sp else 15.sp, color = Pal.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Icon(Icons.Rounded.ChevronRight, "Más del artista", tint = Pal.Dim, modifier = Modifier.size(28.dp))
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (compact) 2.dp else 8.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -341,12 +343,12 @@ fun PlayerScreen(
                     Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { vm.toggleLike(t) }) {
-                        Icon(Icons.Rounded.ThumbUp, "Me gusta", tint = if (liked) Pal.Green else Color.White, modifier = Modifier.size(24.dp))
+                    IconButton(onClick = { vm.toggleLike(t) }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
+                        Icon(Icons.Rounded.ThumbUp, "Me gusta", tint = if (liked) Pal.Green else Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
                     }
                     Box(Modifier.width(1.dp).height(22.dp).background(Color.White.copy(alpha = 0.25f)))
-                    IconButton(onClick = { vm.dislike(t) }) {
-                        Icon(Icons.Rounded.ThumbDown, "No me gusta", tint = Color.White, modifier = Modifier.size(24.dp))
+                    IconButton(onClick = { vm.dislike(t) }, modifier = Modifier.size(if (compact) 36.dp else 48.dp)) {
+                        Icon(Icons.Rounded.ThumbDown, "No me gusta", tint = Color.White, modifier = Modifier.size(if (compact) 18.dp else 24.dp))
                     }
                 }
                 ActionChip("Guardar", false, { onPickPlaylist(t) }) { Icon(Icons.Rounded.PlaylistAdd, null, tint = it, modifier = Modifier.size(22.dp)) }
@@ -361,14 +363,14 @@ fun PlayerScreen(
                 ) {
                     Icon(if (downloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download, null, tint = it, modifier = Modifier.size(22.dp))
                 }
-                ActionChip(if (mixOn) "Mix DJ: sí" else "Mix DJ", mixOn, { vm.setMix(!mixOn) }) {
+                if (!compact) ActionChip(if (mixOn) "Mix DJ: sí" else "Mix DJ", mixOn, { vm.setMix(!mixOn) }) {
                     Icon(Icons.Rounded.GraphicEq, null, tint = it, modifier = Modifier.size(22.dp))
                 }
-                ActionChip(if (eqOn) "Ecualizador: sí" else "Ecualizador", eqOn, onOpenEq) {
+                if (!compact) ActionChip(if (eqOn) "Ecualizador: sí" else "Ecualizador", eqOn, onOpenEq) {
                     Icon(Icons.Rounded.Tune, null, tint = it, modifier = Modifier.size(22.dp))
                 }
                 val sleepMs by com.kjota.ritmo.player.SleepTimer.remainingMs.collectAsStateWithLifecycle()
-                ActionChip(
+                if (!compact) ActionChip(
                     when {
                         sleepMs == -1L -> "Al terminar la canción"
                         sleepMs > 0 -> "Apagado en ${(sleepMs / 60_000L) + 1} min"
@@ -378,7 +380,7 @@ fun PlayerScreen(
                     { showSleep = true },
                 ) { Icon(Icons.Rounded.Bedtime, null, tint = it, modifier = Modifier.size(22.dp)) }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(if (compact) 0.dp else 4.dp))
 
             WaveBar(
                 frac = frac,
@@ -397,52 +399,52 @@ fun PlayerScreen(
                 Text(formatTime((dur / 1000).toInt()), fontSize = 12.sp, color = Pal.Dim)
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (compact) 0.dp else 8.dp))
 
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { vm.toggleShuffle() }) {
-                    Icon(Icons.Rounded.Shuffle, "Aleatorio", tint = if (now.shuffle) Pal.Green else Color.White)
+                IconButton(onClick = { vm.toggleShuffle() }, modifier = Modifier.size(if (compact) 38.dp else 48.dp)) {
+                    Icon(Icons.Rounded.Shuffle, "Aleatorio", tint = if (now.shuffle) Pal.Green else Color.White, modifier = Modifier.size(if (compact) 20.dp else 24.dp))
                 }
-                IconButton(onClick = { vm.previous() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Anterior", tint = Color.White, modifier = Modifier.size(40.dp))
+                IconButton(onClick = { vm.previous() }, modifier = Modifier.size(if (compact) 40.dp else 56.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, "Anterior", tint = Color.White, modifier = Modifier.size(if (compact) 28.dp else 40.dp))
                 }
                 Box(
                     Modifier
-                        .size(72.dp)
+                        .size(if (compact) 48.dp else 72.dp)
                         .clip(CircleShape)
                         .background(Color.White)
                         .clickable { if (vOn) video!!.togglePlay() else vm.togglePlay() },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isBufferingNow && !isPlayingNow) {
-                        CircularProgressIndicator(color = Color.Black, strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
+                        CircularProgressIndicator(color = Color.Black, strokeWidth = 3.dp, modifier = Modifier.size(if (compact) 22.dp else 32.dp))
                     } else {
                         Icon(
                             if (isPlayingNow) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             if (isPlayingNow) "Pausa" else "Reproducir",
-                            tint = Color.Black, modifier = Modifier.size(42.dp),
+                            tint = Color.Black, modifier = Modifier.size(if (compact) 28.dp else 42.dp),
                         )
                     }
                 }
-                IconButton(onClick = { vm.next() }, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Siguiente", tint = Color.White, modifier = Modifier.size(40.dp))
+                IconButton(onClick = { vm.next() }, modifier = Modifier.size(if (compact) 40.dp else 56.dp)) {
+                    Icon(Icons.Rounded.SkipNext, "Siguiente", tint = Color.White, modifier = Modifier.size(if (compact) 28.dp else 40.dp))
                 }
-                IconButton(onClick = { vm.cycleRepeat() }) {
+                IconButton(onClick = { vm.cycleRepeat() }, modifier = Modifier.size(if (compact) 38.dp else 48.dp)) {
                     Icon(
                         if (now.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        "Repetir",
+                        "Repetir", modifier = Modifier.size(if (compact) 20.dp else 24.dp),
                         tint = if (now.repeatMode == Player.REPEAT_MODE_OFF) Color.White else Pal.Green,
                     )
                 }
             }
 
-            Spacer(Modifier.weight(0.3f))
+            if (!compact) Spacer(Modifier.weight(0.3f))
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (compact) 0.dp else 6.dp))
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -464,12 +466,14 @@ fun PlayerScreen(
                             },
                         )
                     }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = if (compact) 4.dp else 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.4f)))
-                Spacer(Modifier.height(8.dp))
-                Text("A continuación", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                if (!compact) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("A continuación", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
         if (qFrac.value > 0.001f) QueuePanel(vm, qFrac, rootH, onPickPlaylist)

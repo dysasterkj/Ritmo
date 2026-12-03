@@ -71,45 +71,10 @@ object WidgetUpdater {
             p.isPlaying,
         )
         refresh(ctx)
-        setSpinning(ctx.applicationContext, snap?.playing == true)
     }
 
-    // ---- CD que gira (se redibuja unas veces por segundo mientras suena; en pausa queda quieto) ----
-    private var angle = 0f
-    private var spinning = false
-    private val main = Handler(Looper.getMainLooper())
-    private val spinTick = object : Runnable {
-        override fun run() {
-            val app = appCtx ?: return
-            if (!spinning) return
-            try {
-                val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-                val src = lastCover
-                if (pm.isInteractive && src != null) {
-                    angle = (angle + 22f) % 360f
-                    val frame = cd(src, angle)
-                    val mgr = AppWidgetManager.getInstance(app)
-                    for (cls in listOf(RitmoWidgetSmall::class.java, RitmoWidgetMedium::class.java, RitmoWidgetLarge::class.java)) {
-                        for (id in mgr.getAppWidgetIds(ComponentName(app, cls))) {
-                            val rv = RemoteViews(app.packageName, layoutFor(mgr, id))
-                            rv.setImageViewBitmap(R.id.w_cover, frame)
-                            mgr.partiallyUpdateAppWidget(id, rv)
-                        }
-                    }
-                }
-            } catch (_: Throwable) { }
-            main.postDelayed(this, 400)
-        }
-    }
-    @Volatile private var appCtx: Context? = null
-
-    private fun setSpinning(app: Context, on: Boolean) {
-        appCtx = app
-        main.post {
-            if (on && !spinning) { spinning = true; main.postDelayed(spinTick, 400) }
-            else if (!on && spinning) { spinning = false; main.removeCallbacks(spinTick) }
-        }
-    }
+    // CD estático (sin movimiento)
+    private const val angle = 0f
 
     /** CD redondo con la portada: agujero central, brillo en abanico que gira con el disco. */
     private fun cd(src: Bitmap, deg: Float): Bitmap {

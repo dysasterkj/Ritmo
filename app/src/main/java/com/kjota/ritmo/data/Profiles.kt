@@ -66,6 +66,7 @@ object Profiles {
         if (id == "p0" || id == currentId(ctx)) return
         save(ctx, list(ctx).filterNot { it.id == id })
         File(ctx.applicationContext.filesDir, "profiles/$id").deleteRecursively()
+        removeAvatar(ctx, id)
     }
 
     /** Cambia de perfil y reinicia la app para cargar sus datos. */
@@ -83,4 +84,25 @@ object Profiles {
         app.startActivity(i)
         Handler(Looper.getMainLooper()).postDelayed({ Runtime.getRuntime().exit(0) }, 250)
     }
+
+    // ---- Foto de perfil ----
+    fun avatarFile(ctx: Context, id: String): File =
+        File(ctx.applicationContext.filesDir, "avatars").also { it.mkdirs() }.let { File(it, "$id.jpg") }
+
+    /** Bitmap de la foto del perfil (o null). */
+    fun avatarBitmap(ctx: Context, id: String): android.graphics.Bitmap? =
+        try { avatarFile(ctx, id).takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } } catch (_: Throwable) { null }
+
+    /** Guarda la foto elegida, recortada al centro en cuadrado de 256 px. */
+    fun setAvatar(ctx: Context, id: String, uri: android.net.Uri): Boolean = try {
+        val app = ctx.applicationContext
+        val src = app.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }!!
+        val side = minOf(src.width, src.height)
+        val sq = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+        val out = android.graphics.Bitmap.createScaledBitmap(sq, 256, 256, true)
+        avatarFile(app, id).outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        true
+    } catch (_: Throwable) { false }
+
+    fun removeAvatar(ctx: Context, id: String) { avatarFile(ctx, id).delete() }
 }

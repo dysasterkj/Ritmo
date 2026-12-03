@@ -15,6 +15,29 @@ import java.util.Locale
 object Backup {
     private val files = listOf("library.json", "taste.json", "search_tracks.json", "search_queries.json", "moods.json")
 
+    private fun bp(ctx: Context) = ctx.applicationContext.getSharedPreferences("ritmo_backup", Context.MODE_PRIVATE)
+
+    fun markSaved(ctx: Context, where: String) {
+        bp(ctx).edit().putLong("time", System.currentTimeMillis()).putString("where", where).apply()
+    }
+
+    /** "03/12/2026 02:44 · Almacenamiento interno/Download/…" o null si nunca se hizo. */
+    fun lastInfo(ctx: Context): String? {
+        val p = bp(ctx)
+        val t = p.getLong("time", 0L)
+        if (t == 0L) return null
+        val d = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("es")).format(Date(t))
+        return d + "\n" + p.getString("where", "")
+    }
+
+    /** Convierte un content:// de SAF en una ruta legible. */
+    fun readablePath(uri: android.net.Uri): String {
+        val id = try { android.provider.DocumentsContract.getDocumentId(uri) } catch (_: Throwable) { return uri.lastPathSegment ?: uri.toString() }
+        val (vol, path) = id.substringBefore(':') to id.substringAfter(':', "")
+        val v = if (vol == "primary") "Almacenamiento interno" else if (vol == "raw") "" else vol
+        return listOf(v, path).filter { it.isNotEmpty() }.joinToString("/")
+    }
+
     fun suggestedName(): String =
         "ritmo-respaldo-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json"
 
