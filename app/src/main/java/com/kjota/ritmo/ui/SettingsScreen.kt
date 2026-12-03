@@ -22,6 +22,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -431,18 +433,40 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
     }
 }
 
-@Composable
 private fun SettingsCard(title: String, subtitle: String, content: @Composable () -> Unit) {
+    // Los textos largos van en una ventana; los datos cortos (versión, tamaño…) se quedan visibles.
+    val long = subtitle.length > 60
+    var open by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strength = 1.25f).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-            Text(subtitle, color = Pal.Dim, fontSize = 13.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(cardIcon(title), fontSize = 20.sp)
+                Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+                if (long) Text(
+                    "Explicación", color = Pal.Dim, fontSize = 13.sp,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                    modifier = Modifier.clickable { open = true }.padding(6.dp),
+                )
+            }
+            if (!long) Text(subtitle, color = Pal.Dim, fontSize = 13.sp)
         }
         content()
     }
+    if (open) GlassDialog(onDismiss = { open = false }) {
+        Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        Text(subtitle, color = Pal.Dim, fontSize = 15.sp, lineHeight = 21.sp)
+        GlassPrimary("Entendido") { open = false }
+    }
+}
+
+private fun cardIcon(t: String) = when {
+    t.startsWith("Actualiz") -> "⬇️"; t.startsWith("Modo auto") -> "🚗"; t.startsWith("Descargar") -> "👍"
+    t.startsWith("Filtro") -> "🚫"; t.startsWith("Mix") -> "🎚️"; t.startsWith("Audio") -> "🎧"
+    t.startsWith("Perfiles") -> "👤"; t.startsWith("Respaldo") -> "💾"; t.startsWith("Video") -> "🎬"
+    t.startsWith("Motor") -> "⚙️"; t.startsWith("Almacen") -> "📦"; else -> "•"
 }
 
 @Composable

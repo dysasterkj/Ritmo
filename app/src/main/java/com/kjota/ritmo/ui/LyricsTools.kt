@@ -185,7 +185,11 @@ fun LyricsShareFlow(track: Track, lines: List<String>, onClose: () -> Unit) {
                             Text(lines[i], color = fg, fontSize = 24.sp, lineHeight = 31.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(vertical = 4.dp))
                         }
                         Spacer(Modifier.height(18.dp))
-                        Text("♪ Ritmo", color = dim, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(com.kjota.ritmo.R.drawable.ritmo_logo_share),
+                            contentDescription = "Ritmo",
+                            modifier = Modifier.height(44.dp),
+                        )
                     }
                 }
                 LazyRow(

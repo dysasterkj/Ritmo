@@ -126,3 +126,10 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - `ui/SongMenu.kt`: menú único de canción (estilo YouTube Music) usado por TrackRow, VideoCard y la cola (`queueIndex`): tiles (a continuación / playlist / compartir), mix, fila, video, descargar, álbum (`ArtistScreen(openAlbum=…)`), artista, `CreditsScreen` (`YouTube.songInfo`: yt-dlp -J, créditos sacados de la descripción "Provided to YouTube by…"), fijar acceso directo (acción `com.kjota.ritmo.PLAY` en MainActivity), `SleepDialog`. No hay "Denunciar".
 - Pref `thumb_dl` (Ajustes → "Descargar mis Me gusta"): 👍 baja la canción offline (`vm.toggleThumb`). Inicio tiene estante "Te gustaron" (`lib.thumbs`).
 - `AlertDialog` y `DropdownMenu` de ui/ son versiones propias (vidrio) en DownloadDialog.kt: no importar los de material3.
+
+## Ajustes, logo en tarjeta, Denunciar (dic 2026)
+- `SettingsCard`: ícono emoji (`cardIcon`) + título; si el subtítulo pasa de 60 caracteres se muestra enlace subrayado "Explicación" que abre `GlassDialog`; los datos cortos (versión, tamaño) quedan visibles.
+- Tarjeta de compartir letra: logo `drawable-nodpi/ritmo_logo_share.png` (primer fotograma del GIF) abajo a la izquierda.
+- SongMenu "Denunciar": abre watch?v=ID en YouTube (no hay reporte propio).
+- Descarga automática solo con 👍 (prefs `thumb_dl`, `thumb_dl_asked`, diálogo de primera vez). Tooltips: `Tip`/`TipHost`/`tipClickable`; `tvClickable(shape, tip, onClick = …)` siempre con `onClick =` nombrado.
+- Versión de pista sin intro: `YouTube.audioTwin` busca primero en YouTube Music "Canciones" (`InnerTube.musicSongs`) y luego yt-dlp.

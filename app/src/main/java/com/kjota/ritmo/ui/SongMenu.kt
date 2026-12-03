@@ -181,6 +181,12 @@ fun SongMenu(
             if (queueIndex != null && queueIndex != vm.queue.value.index) Item(Icons.Rounded.Close, "Quitar de la fila") { vm.removeFromQueue(queueIndex) }
             extra.forEach { (label, action) -> Item(Icons.Rounded.Delete, label) { action() } }
             Item(Icons.Rounded.Block, "No recomendar este artista") { vm.dislike(track) }
+            Item(Icons.Rounded.Flag, "Denunciar") {
+                try {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=" + track.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    vm.say("Abre el video y usa ⋮ → Denunciar")
+                } catch (_: Throwable) { vm.say("No pude abrir YouTube") }
+            }
             Spacer(Modifier.height(6.dp))
         }
     }
