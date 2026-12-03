@@ -1,5 +1,7 @@
 package com.kjota.ritmo.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.SwapVert
@@ -230,6 +232,46 @@ fun CollectionScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${tracks.size} canciones$extra", color = Pal.Dim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                if (collectionId == "downloads") {
+                    val fctx = androidx.compose.ui.platform.LocalContext.current
+                    var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    val fscope = androidx.compose.runtime.rememberCoroutineScope()
+                    Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Rounded.FolderOpen, "Abrir carpeta", tint = Color.White)
+                        }
+                        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Abrir carpeta de música") },
+                                onClick = {
+                                    menu = false
+                                    // El audio original es privado de la app: se copia a Música/Ritmo (solo lo nuevo) y se abre.
+                                    fscope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                        val done = com.kjota.ritmo.data.PublicFiles.exportedIds(fctx)
+                                        var n = 0
+                                        for (t in tracks) {
+                                            if (t.id in done) continue
+                                            val f = Library.localFile(t.id) ?: continue
+                                            if (com.kjota.ritmo.data.PublicFiles.save(
+                                                    fctx, f, com.kjota.ritmo.data.PublicFiles.safeName(t.title) + "." + f.extension,
+                                                    com.kjota.ritmo.data.PublicFiles.mimeAudio(f.extension), video = false,
+                                                )
+                                            ) { com.kjota.ritmo.data.PublicFiles.markExported(fctx, t.id); n++ }
+                                        }
+                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                            if (n > 0) android.widget.Toast.makeText(fctx, "Copiadas $n canciones a Música/Ritmo", android.widget.Toast.LENGTH_SHORT).show()
+                                            com.kjota.ritmo.data.PublicFiles.openFolder(fctx, com.kjota.ritmo.data.PublicFiles.MUSIC)
+                                        }
+                                    }
+                                },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Abrir carpeta de videos") },
+                                onClick = { menu = false; com.kjota.ritmo.data.PublicFiles.openFolder(fctx, com.kjota.ritmo.data.PublicFiles.VIDEO) },
+                            )
+                        }
+                    }
+                }
                 if (collectionId != "downloads" && tracks.isNotEmpty()) {
                     IconButton(onClick = { vm.download(*tracks.toTypedArray()) }) {
                         Icon(Icons.Rounded.Download, "Descargar todo", tint = Color.White)
