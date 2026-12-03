@@ -40,7 +40,7 @@ Cada cambio se prueba así; el usuario instala el APK y reporta con capturas.
 ## Video y TV
 - Reproductor con selector superior de 3 modos (carátula / letra / video, como YouTube Music) en `ui/PlayerScreen.kt` (`ModeToggle`). Los pills de abajo son solo Mix DJ, Ecualizador, Descargar y Playlist.
 - `ui/VideoScreen.kt`: `rememberVideoState(vm)` crea un ExoPlayer de video SOLO mientras el modo Video (o su pantalla completa) está activo; `VideoInline` (16:9 dentro del reproductor) y `VideoFullScreen` comparten el mismo `VideoState`. El audio se pausa y se retoma con `vm.endVideo`.
-- TV: manifest leanback, `tvClickable` (borde de foco), columna máx. 640dp. Pendiente: layout propio para TV y miniaturas 16:9 en Inicio/Búsqueda.
+- TV: manifest leanback, `tvClickable` (borde de foco), columna máx. 640dp. Layout propio de TV (`TvScreens.kt`) y miniaturas 16:9 (`VideoCard`) ya existen.
 
 ## Actualizaciones
 `update/Updater.kt` consulta `releases/latest` de `dysasterkj/Ritmo` (el repo debe ser público), compara el último número del tag `v1.0.N` con `versionCode`, descarga a `cacheDir/updates` e instala con FileProvider (`REQUEST_INSTALL_PACKAGES`). Ajustes → Actualizaciones, y aviso en Inicio.
@@ -134,3 +134,4 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Descarga automática solo con 👍 (prefs `thumb_dl`, `thumb_dl_asked`, diálogo de primera vez). Tooltips: `Tip`/`TipHost`/`tipClickable`; `tvClickable(shape, tip, onClick = …)` siempre con `onClick =` nombrado.
 - Versión de pista sin intro: `YouTube.audioTwin` busca primero en YouTube Music "Canciones" (`InnerTube.musicSongs`) y luego yt-dlp.
 - Novedades: el workflow usa el mensaje del último commit (sin trailers) como notas del Release; `Updater.State.installedNotes` + enlace "Ver qué cambió…" en Ajustes → Actualizaciones. Escribir mensajes de commit en español, con viñetas legibles para el usuario.
+- TV: el reproductor muestra por defecto el disco (`DiscCover`, pref `tv_disc`); botón álbum alterna con carátula 16:9.

@@ -516,6 +516,8 @@ private fun TvPlayer(
     val eqOn by vm.eqOn.collectAsStateWithLifecycle()
     val t = now.track
     val vOn = video != null && mode == 2
+    val tvCtx = androidx.compose.ui.platform.LocalContext.current
+    var discOn by remember { mutableStateOf(com.kjota.ritmo.data.Prefs.getLong(tvCtx, "tv_disc", 1L) == 1L) }
     val focus = remember { FocusRequester() }
     if (mode != 0) KeepScreenOn()
     LaunchedEffect(Unit) {
@@ -578,7 +580,11 @@ private fun TvPlayer(
                     } else {
                         CircularProgressIndicator(color = Pal.Green, strokeWidth = 3.dp, modifier = Modifier.size(40.dp))
                     }
-                    else -> Cover(t.thumbHq, Modifier.fillMaxHeight(0.85f).aspectRatio(16f / 9f), 22)
+                    else -> if (discOn) DiscCover(
+                        thumb = t.thumbHq, playing = now.isPlaying, posMs = now.positionMs, durMs = now.durationMs,
+                        onScrub = { vm.seekTo(it) },
+                        modifier = Modifier.fillMaxHeight(0.92f).aspectRatio(1f),
+                    ) else Cover(t.thumbHq, Modifier.fillMaxHeight(0.85f).aspectRatio(16f / 9f), 22)
                 }
             }
 
@@ -629,6 +635,10 @@ private fun TvPlayer(
                         "Repetir", active = now.repeatMode != Player.REPEAT_MODE_OFF,
                     ) { vm.cycleRepeat() }
                     TvButton(Icons.Rounded.PowerSettingsNew, "Pantalla apagada") { onScreenOff() }
+                    if (mode == 0) TvButton(androidx.compose.material.icons.Icons.Rounded.Album, if (discOn) "Ver carátula 16:9" else "Ver disco", active = discOn) {
+                        discOn = !discOn
+                        com.kjota.ritmo.data.Prefs.putLong(tvCtx, "tv_disc", if (discOn) 1L else 0L)
+                    }
                     if (mode != 0) {
                         TvButton(Icons.Rounded.Fullscreen, "Pantalla completa") { if (mode == 1) onFullLyrics() else onVideoFull() }
                     }
