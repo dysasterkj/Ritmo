@@ -222,6 +222,7 @@ fun PlayerScreen(
                         track = t,
                         positionMs = now.positionMs,
                         modifier = Modifier.fillMaxSize(),
+                        onExpand = onFullLyrics,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -573,7 +574,10 @@ private fun GlassPill(
 
 /** Letra de la canción. Con tiempos: resalta la línea actual y al tocar una línea salta a ese momento. */
 @Composable
-internal fun LyricsPanel(vm: MainViewModel, track: Track, positionMs: Long, modifier: Modifier, big: Boolean = false) {
+internal fun LyricsPanel(
+    vm: MainViewModel, track: Track, positionMs: Long, modifier: Modifier, big: Boolean = false,
+    trans: List<String>? = null, onExpand: (() -> Unit)? = null,
+) {
     val k = if (big) 1.4f else 1f
     val ly by vm.lyrics.collectAsStateWithLifecycle()
     LaunchedEffect(track.id) { vm.loadLyrics(track) }
@@ -608,15 +612,36 @@ internal fun LyricsPanel(vm: MainViewModel, track: Track, positionMs: Long, modi
                 ) {
                     itemsIndexed(data.lines) { i, line ->
                         val isActive = i == active
-                        Text(
-                            line.text.ifBlank { "♪" },
-                            fontSize = (if (isActive) 24f * k else 20f * k).sp,
-                            fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
-                            color = if (isActive) Color.White else Color.White.copy(alpha = 0.42f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { vm.seekTo(line.timeMs) },
-                        )
+                        Column(Modifier.fillMaxWidth().clickable { vm.seekTo(line.timeMs) }) {
+                            Text(
+                                line.text.ifBlank { "♪" },
+                                fontSize = (if (isActive) 24f * k else 20f * k).sp,
+                                fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (isActive) Color.White else Color.White.copy(alpha = 0.42f),
+                            )
+                            val tr = trans?.getOrNull(i)
+                            if (!tr.isNullOrBlank() && line.text.isNotBlank()) {
+                                Text(
+                                    tr, fontSize = (15f * k).sp, fontWeight = FontWeight.Medium,
+                                    color = if (isActive) Color(0xFFFFD6F0) else Color.White.copy(alpha = 0.32f),
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            trans != null -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(22.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                itemsIndexed(data.plain.orEmpty().split("\n")) { i, l ->
+                    Column {
+                        Text(l, fontSize = (18f * k).sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        val tr = trans.getOrNull(i)
+                        if (!tr.isNullOrBlank() && l.isNotBlank()) Text(tr, fontSize = (15f * k).sp, color = Color(0xFFFFD6F0).copy(alpha = 0.8f))
                     }
                 }
             }
@@ -636,6 +661,11 @@ internal fun LyricsPanel(vm: MainViewModel, track: Track, positionMs: Long, modi
                 }
             }
         }
+        if (onExpand != null) {
+            IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(40.dp)) {
+                Icon(Icons.Rounded.Fullscreen, "Expandir letra", tint = Color.White.copy(alpha = 0.85f))
+            }
+        }
     }
 }
 
@@ -646,6 +676,21 @@ fun LyricsFullScreen(vm: MainViewModel, onClose: () -> Unit) {
     val t = now.track
     KeepScreenOn()
     SystemUi(hideBars = true, landscape = false)
+    val fctx = androidx.compose.ui.platform.LocalContext.current
+    val fscope = androidx.compose.runtime.rememberCoroutineScope()
+    val fly by vm.lyrics.collectAsStateWithLifecycle()
+    val fdata = if (t != null && fly.trackId == t.id) fly.data else null
+    val flines: List<String> = remember(fdata) {
+        when {
+            fdata == null -> emptyList()
+            fdata.synced -> fdata.lines.map { it.text }
+            else -> fdata.plain.orEmpty().split("\n")
+        }
+    }
+    var ftrans by remember(t?.id) { mutableStateOf<List<String>?>(null) }
+    var fshow by remember(t?.id) { mutableStateOf(false) }
+    var fbusy by remember { mutableStateOf(false) }
+    var fshare by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -698,8 +743,42 @@ fun LyricsFullScreen(vm: MainViewModel, onClose: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                LyricsPanel(vm = vm, track = t, positionMs = now.positionMs, modifier = Modifier.weight(1f).fillMaxWidth(), big = true)
+                LyricsPanel(
+                    vm = vm, track = t, positionMs = now.positionMs, modifier = Modifier.weight(1f).fillMaxWidth(), big = true,
+                    trans = if (fshow) ftrans else null,
+                )
             }
+            if (flines.isNotEmpty()) {
+                LyricsActionPills(
+                    trLabel = if (fshow) "Ocultar traducción" else "Traducir",
+                    busy = fbusy,
+                    onShare = { fshare = true },
+                    onTranslate = {
+                        when {
+                            fshow -> fshow = false
+                            ftrans != null -> fshow = true
+                            !fbusy -> {
+                                fbusy = true
+                                fscope.launch {
+                                    val r = com.kjota.ritmo.engine.Translator.toSpanish(t.id, flines)
+                                    fbusy = false
+                                    when {
+                                        r == null -> android.widget.Toast.makeText(fctx, "No se pudo traducir (revisa la conexión)", android.widget.Toast.LENGTH_SHORT).show()
+                                        r.sourceLang.startsWith("es") -> android.widget.Toast.makeText(fctx, "La letra ya está en español", android.widget.Toast.LENGTH_SHORT).show()
+                                        else -> {
+                                            ftrans = r.lines; fshow = true
+                                            val n = java.util.Locale(r.sourceLang).getDisplayLanguage(java.util.Locale("es"))
+                                            if (n.isNotBlank()) android.widget.Toast.makeText(fctx, "Traducido del $n", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp),
+                )
+            }
+            if (fshare) LyricsShareFlow(t, flines, onClose = { fshare = false })
         }
     }
 }
