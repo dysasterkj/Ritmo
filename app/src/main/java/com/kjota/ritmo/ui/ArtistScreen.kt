@@ -3,6 +3,10 @@ package com.kjota.ritmo.ui
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.rounded.MoreVert
@@ -63,13 +67,16 @@ fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, o
     var albumTracks by remember { mutableStateOf<List<Track>?>(null) }
     var menuFor by remember { mutableStateOf<Track?>(null) }
     var pickFor by remember { mutableStateOf<Track?>(null) }
+    var dragId by remember { mutableStateOf<String?>(null) }
+    var dragY by remember { mutableStateOf(0f) }
+    val ls = androidx.compose.foundation.lazy.rememberLazyListState()
 
     LaunchedEffect(artist) {
         val key = artist.lowercase().trim()
         songs = try {
             val r = YouTube.search("$artist canciones", 40, 12 * 60)
             val mine = r.filter { it.mainArtist.lowercase().contains(key.take(12)) || key.contains(it.mainArtist.lowercase().take(12)) }
-            (mine.ifEmpty { r }).take(20)
+            (mine.ifEmpty { r }).distinctBy { it.id }.take(20)
         } catch (_: Throwable) { emptyList() }
     }
     LaunchedEffect(artist) {
@@ -82,7 +89,7 @@ fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, o
     LaunchedEffect(album) {
         val a = album
         albumTracks = null
-        if (a != null) albumTracks = try { YouTube.playlistTracks(a.id) } catch (_: Throwable) { emptyList() }
+        if (a != null) albumTracks = try { YouTube.playlistTracks(a.id).distinctBy { it.id } } catch (_: Throwable) { emptyList() }
     }
 
     menuFor?.let { t -> SongMenu(t, vm, { menuFor = null }, { pickFor = it }) }
@@ -102,7 +109,7 @@ fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, o
             if (list == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Pal.Green) }
             } else {
-                LazyColumn(Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize(), state = ls) {
                     item {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Chip("Reproducir", Icons.Rounded.PlayArrow, true) { if (list.isNotEmpty()) { vm.play(list, 0, radio = album == null); onClose() } }
@@ -117,13 +124,36 @@ fun ArtistScreen(vm: MainViewModel, artist: String, openAlbum: String? = null, o
                     if (album == null) {
                         item { Header("Canciones populares") }
                     }
-                    itemsIndexed(list, key = { i, t -> "$i${t.id}" }) { i, t ->
+                    itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
+                        val dragging = dragId == t.id
                         Row(
                             Modifier.fillMaxWidth()
-                                .combinedClickable(
-                                    onClick = { vm.play(list, i, radio = album == null); onClose() },
-                                    onLongClick = { menuFor = t },
-                                )
+                                .zIndex(if (dragging) 1f else 0f)
+                                .graphicsLayer { translationY = if (dragging) dragY else 0f }
+                                .background(if (dragging) Color(0xFF2A2D35) else Color.Transparent)
+                                .pointerInput(t.id) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { dragId = t.id; dragY = 0f },
+                                        onDrag = { change, amt ->
+                                            change.consume()
+                                            dragY += amt.y
+                                            val items = ls.layoutInfo.visibleItemsInfo
+                                            val cur = items.firstOrNull { it.key == t.id } ?: return@detectDragGesturesAfterLongPress
+                                            val center = cur.offset + cur.size / 2f + dragY
+                                            val tgt = items.firstOrNull { it.key != t.id && it.key is String && center >= it.offset && center < it.offset + it.size }
+                                            val ids = list.map { it.id }
+                                            if (tgt != null && tgt.key in ids) {
+                                                val from = ids.indexOf(t.id); val to = ids.indexOf(tgt.key as String)
+                                                val m = list.toMutableList().also { it.add(to, it.removeAt(from)) }
+                                                if (album != null) albumTracks = m else songs = m
+                                                dragY -= (tgt.offset - cur.offset)
+                                            }
+                                        },
+                                        onDragEnd = { dragId = null; dragY = 0f },
+                                        onDragCancel = { dragId = null; dragY = 0f },
+                                    )
+                                }
+                                .clickable { vm.play(list, i, radio = album == null); onClose() }
                                 .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
