@@ -16,19 +16,21 @@ jobs:
       - name: Compilar
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: Ritmo-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/*.apk
       - name: Publicar en Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V="1.0.${{ github.run_number }}"
-          cp app/build/outputs/apk/debug/*.apk "Ritmo-v$V.apk"
-          cp "Ritmo-v$V.apk" Ritmo.apk
-          gh release create "v$V" "Ritmo-v$V.apk" Ritmo.apk --title "Ritmo v$V" --notes "$(git log -1 --pretty=%B | grep -v -e "^Co-Authored-By" -e "^Claude-Session")"
+          cp app/build/outputs/apk/release/*arm64-v8a*.apk "Ritmo-v$V-arm64.apk"
+          cp app/build/outputs/apk/release/*armeabi-v7a*.apk "Ritmo-v$V-armv7.apk"
+          cp "Ritmo-v$V-arm64.apk" Ritmo.apk
+          cp "Ritmo-v$V-armv7.apk" Ritmo-armv7.apk
+          gh release create "v$V" "Ritmo-v$V-arm64.apk" "Ritmo-v$V-armv7.apk" Ritmo.apk Ritmo-armv7.apk --title "Ritmo v$V" --notes "$(git log -1 --pretty=%B | grep -v -e "^Co-Authored-By" -e "^Claude-Session")"
           # Marca como "latest" la versión con el número más alto (para el enlace fijo de descarga)
           MAX=$(gh release list --limit 30 --json tagName -q '.[].tagName' | sed 's/^v1\.0\.//' | sort -n | tail -1)
           gh release edit "v1.0.$MAX" --latest

@@ -1,2 +1,15 @@
 -keep class com.yausername.** { *; }
 -keep class com.fasterxml.jackson.** { *; }
+-keep class com.yausername.** { *; }
+-keep class org.apache.commons.compress.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class com.kjota.ritmo.player.** { *; }
+-keep class com.kjota.ritmo.widget.** { *; }
+-keep class * extends android.app.Service
+-keep class * extends android.content.BroadcastReceiver
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-dontwarn org.slf4j.**
+-dontwarn javax.annotation.**
+-dontwarn org.apache.**
+-dontwarn com.fasterxml.jackson.databind.**
+-dontwarn java.lang.management.**

@@ -96,14 +96,18 @@ object Updater {
                 var size = 0L
                 val assets = json.optJSONArray("assets")
                 if (assets != null) {
+                    // Elige el APK de este procesador (arm64 o armv7); si no hay, el primero que haya.
+                    val tag64 = android.os.Build.SUPPORTED_ABIS.any { it.startsWith("arm64") }
+                    val want = if (tag64) "arm64" else "armv7"
+                    var pick: JSONObject? = null
                     for (i in 0 until assets.length()) {
                         val a = assets.getJSONObject(i)
-                        if (a.optString("name").endsWith(".apk")) {
-                            url = a.optString("browser_download_url")
-                            size = a.optLong("size")
-                            break
-                        }
+                        val n = a.optString("name")
+                        if (!n.endsWith(".apk")) continue
+                        if (pick == null) pick = a
+                        if (n.contains(want)) { pick = a; break }
                     }
+                    if (pick != null) { url = pick.optString("browser_download_url"); size = pick.optLong("size") }
                 }
                 val newer = url.isNotEmpty() && build > installedBuild(app)
                 _state.update {

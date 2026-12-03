@@ -1,6 +1,10 @@
 # Ritmo
 
-Reproductor de música personal con interfaz glassmorphism estilo Spotify. Busca y reproduce música desde YouTube,
-sin anuncios ni cuentas, con descargas para escuchar sin conexión.
+App de música para Android (uso personal). Sin cuentas, sin anuncios, sin analítica.
 
-Compilar: sube el proyecto a GitHub; el workflow "Compilar APK" genera el APK y lo publica en *Releases*.
+## Requisitos mínimos
+- Android 10 o superior (API 29).
+- Procesador **arm64** (64 bits): la gran mayoría de teléfonos desde 2017. Archivo: `Ritmo.apk`.
+- Equipos antiguos de **32 bits (armv7)**: `Ritmo-armv7.apk`.
+- No funciona en equipos x86.
+- Recomendado: 2 GB de RAM y ~150 MB libres (el APK pesa menos, pero las librerías se extraen al instalar). Valores estimados, no probados en equipos básicos.

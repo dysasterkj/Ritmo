@@ -117,6 +117,14 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
         }
 
         SettingsCard(
+            "Requisitos del dispositivo",
+            "Android 10 o superior. Pensada para teléfonos con procesador de 64 bits (arm64), que son casi todos desde 2017; " +
+                "también hay una versión para equipos antiguos de 32 bits (armv7). Recomendado: 2 GB de RAM y unos 150 MB libres. " +
+                "No funciona en equipos x86. Internet para buscar y escuchar; las canciones descargadas suenan sin conexión. " +
+                "Este procesador: " + android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty() + ".",
+        ) {}
+
+        SettingsCard(
             "Modo auto",
             "Pantalla horizontal con botones grandes, dividida con Waze al lado (como Android Auto).",
         ) {
