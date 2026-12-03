@@ -92,3 +92,8 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 - Widget: la carátula es un CD redondo (`WidgetUpdater.cd`); gira redibujando ~2,5 veces/s solo mientras suena y la pantalla está encendida (`partiallyUpdateAppWidget`); en pausa queda quieto.
 - Respaldo: `data/Backup.kt` (JSON único con library/taste/moods/búsquedas/prefs). Ajustes → Respaldo: compartir (correo/Drive vía FileProvider `cache/backup`), guardar en el teléfono (SAF) y restaurar (reinicia con `Profiles.restart`). No incluye audio.
 - Letra: icono de expandir dentro del panel → `LyricsFullScreen` con pills "Compartir" y "Traducir" (`ui/LyricsTools.kt`). Traducción: `engine/Translator.kt` (endpoint gratuito de Google Translate, sl=auto → es, caché por canción; muestra la traducción bajo cada línea). Compartir: elegir hasta 6 líneas → tarjeta (portada, colores) capturada con `rememberGraphicsLayer` → PNG en `cache/share` → hoja de compartir.
+
+## Encabezado, icono y carga de Inicio (dic 2026)
+- Inicio abre con `home_cache.json` y NO vuelve a buscar solo (solo si no hay caché o es de una versión sin "Nuevos lanzamientos"). El indicador superior sale solo al deslizar (`manualRefresh`).
+- Encabezado: logo GIF animado `assets/ritmo_logo.gif` (coil-gif, `ImageDecoderDecoder` en `RitmoApp`) + modo auto + ajustes + `ProfileAvatar` (inicial del perfil, menú para cambiar de perfil).
+- Icono: adaptativo, primer plano `drawable-nodpi/ic_launcher_foreground.png` (arte al 62 %) sobre fondo negro; PNG clásicos en `mipmap-*dpi`.

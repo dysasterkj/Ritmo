@@ -21,6 +21,7 @@ class RitmoApp : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
             .crossfade(true)
+            .components { add(coil.decode.ImageDecoderDecoder.Factory()) }
             .diskCache {
                 DiskCache.Builder().directory(cacheDir.resolve("covers")).maxSizeBytes(200L * 1024 * 1024).build()
             }

@@ -3,6 +3,7 @@ package com.kjota.ritmo.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -96,11 +97,15 @@ fun HomeScreen(
     var moodDelete by remember { mutableStateOf<Int?>(null) }
     val pickMood: (Int) -> Unit = { i -> vm.setMood(i); homeScope.launch { listState.animateScrollToItem(0) } }
 
+    // El indicador de carga solo sale cuando TÚ deslizas para recargar (no al abrir la app).
+    var manualRefresh by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(loading) { if (!loading) manualRefresh = false }
+    val refreshing = manualRefresh && loading
     val pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     val pullPx = with(androidx.compose.ui.platform.LocalDensity.current) { 84.dp.toPx() }
     PullToRefreshBox(
-        isRefreshing = loading,
-        onRefresh = { vm.loadShelves(force = true) },
+        isRefreshing = refreshing,
+        onRefresh = { manualRefresh = true; vm.loadShelves(force = true) },
         state = pullState,
         modifier = Modifier.statusBarsPadding(),
         indicator = {
@@ -108,8 +113,8 @@ fun HomeScreen(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().height(84.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val a = if (loading) 1f else pullState.distanceFraction.coerceIn(0f, 1f)
-                if (loading) {
+                val a = if (refreshing) 1f else pullState.distanceFraction.coerceIn(0f, 1f)
+                if (refreshing) {
                     androidx.compose.material3.CircularProgressIndicator(
                         color = Pal.Green, strokeWidth = 3.dp, modifier = Modifier.size(34.dp),
                     )
@@ -125,20 +130,28 @@ fun HomeScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().graphicsLayer {
-            translationY = (if (loading) 1f else pullState.distanceFraction.coerceIn(0f, 1.2f)) * pullPx
+            translationY = (if (refreshing) 1f else pullState.distanceFraction.coerceIn(0f, 1.2f)) * pullPx
         },
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 190.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ScreenTitle(greeting(), Modifier.weight(1f))
+                // Logo animado (GIF) como en YouTube Music
+                coil.compose.AsyncImage(
+                    model = "file:///android_asset/ritmo_logo.gif",
+                    contentDescription = "Ritmo",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.height(46.dp).aspectRatio(724f / 241f),
+                )
+                Box(Modifier.weight(1f))
                 IconButton(onClick = { vm.setCarMode(true) }) {
                     Icon(Icons.Rounded.DirectionsCar, "Modo auto", tint = Color.White)
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Rounded.Settings, "Ajustes", tint = Color.White)
                 }
+                ProfileAvatar(onManage = onOpenSettings)
             }
         }
 
@@ -328,6 +341,41 @@ fun HomeScreen(
             confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.removeMood(di); moodDelete = null }) { Text("Borrar") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { moodDelete = null }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** Avatar del perfil activo (inicial del nombre). Al tocar: cambiar de perfil rápido. */
+@Composable
+private fun ProfileAvatar(onManage: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val profiles = remember { com.kjota.ritmo.data.Profiles.list(ctx) }
+    val curId = com.kjota.ritmo.data.Profiles.currentId(ctx)
+    val cur = profiles.firstOrNull { it.id == curId } ?: profiles.first()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier
+                .padding(start = 4.dp, end = 2.dp)
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Pal.Green, Pal.Violet)))
+                .clickable { open = true },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(cur.name.trim().take(1).uppercase(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            profiles.forEach { p ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(if (p.id == curId) "✓  ${p.name}" else p.name) },
+                    onClick = { open = false; if (p.id != curId) com.kjota.ritmo.data.Profiles.switchTo(ctx, p.id) },
+                )
+            }
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Administrar perfiles") },
+                onClick = { open = false; onManage() },
+            )
+        }
     }
 }
 

@@ -290,7 +290,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     init {
         connect()
         loadShelvesCache()
-        loadShelves()
+        // Abre con lo guardado; solo busca si no hay nada (primera vez o caché de una versión vieja). Recargar = deslizar.
+        if (_shelves.value.isEmpty()) loadShelves()
         startPositionTicker()
         startBackgroundPrep()
     }
@@ -752,7 +753,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 val tracks = (0 until ta.length()).mapNotNull { try { Track.fromJson(ta.getJSONObject(it)) } catch (_: Throwable) { null } }
                 if (tracks.isNotEmpty()) out.add(Shelf(o.optString("title"), tracks))
             }
-            if (out.isNotEmpty()) { shelvesFromCache = true; _shelves.value = out }
+            // Caché de una versión anterior (sin las estantes nuevas): se ignora una vez para armar la portada completa.
+            if (out.isNotEmpty() && out.any { it.title == "Nuevos lanzamientos" }) { shelvesFromCache = true; _shelves.value = out }
         } catch (_: Throwable) { }
     }
 
