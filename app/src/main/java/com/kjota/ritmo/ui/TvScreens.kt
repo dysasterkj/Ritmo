@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -635,7 +636,7 @@ private fun TvPlayer(
                         "Repetir", active = now.repeatMode != Player.REPEAT_MODE_OFF,
                     ) { vm.cycleRepeat() }
                     TvButton(Icons.Rounded.PowerSettingsNew, "Pantalla apagada") { onScreenOff() }
-                    if (mode == 0) TvButton(androidx.compose.material.icons.Icons.Rounded.Album, if (discOn) "Ver carátula 16:9" else "Ver disco", active = discOn) {
+                    if (mode == 0) TvButton(Icons.Rounded.Album, if (discOn) "Ver carátula 16:9" else "Ver disco", active = discOn) {
                         discOn = !discOn
                         com.kjota.ritmo.data.Prefs.putLong(tvCtx, "tv_disc", if (discOn) 1L else 0L)
                     }
