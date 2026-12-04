@@ -20,10 +20,20 @@ android {
     // Llave fija: cada APK nuevo se instala como actualización encima del anterior.
     signingConfigs {
         getByName("debug") {
-            storeFile = file("ritmo.keystore")
-            storePassword = "bajalo123"
-            keyAlias = "bajalo"
-            keyPassword = "bajalo123"
+            // Llave privada: en GitHub Actions viene de los secretos (RITMO_KS_FILE / RITMO_KS_PASS).
+            // Si no están, se usa la llave antigua del repo (solo mientras se completa el cambio de llave).
+            val ksFile = System.getenv("RITMO_KS_FILE")
+            if (ksFile != null && file(ksFile).exists()) {
+                storeFile = file(ksFile)
+                storePassword = System.getenv("RITMO_KS_PASS")
+                keyAlias = "ritmo"
+                keyPassword = System.getenv("RITMO_KS_PASS")
+            } else {
+                storeFile = file("ritmo.keystore")
+                storePassword = "bajalo123"
+                keyAlias = "bajalo"
+                keyPassword = "bajalo123"
+            }
         }
     }
 

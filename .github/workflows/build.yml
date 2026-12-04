@@ -13,6 +13,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Llave de firma (secreto)
+        env:
+          KS_B64: ${{ secrets.RITMO_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/ritmo.p12"
+            echo "RITMO_KS_FILE=$RUNNER_TEMP/ritmo.p12" >> "$GITHUB_ENV"
+            echo "RITMO_KS_PASS=${{ secrets.RITMO_KS_PASS }}" >> "$GITHUB_ENV"
+          fi
       - name: Compilar
         run: |
           chmod +x gradlew

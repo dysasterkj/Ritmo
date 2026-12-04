@@ -313,7 +313,7 @@ fun CarScreen(vm: MainViewModel) {
                     // Selector audio / letra / video a la izquierda; Waze y Salir quedan a la derecha
                     if (stack) {
                         // Vertical: los botones van solos arriba y el selector queda debajo, sin tapar nada
-                        Spacer(Modifier.height(if (multi) 90.dp else 64.dp))
+                        Spacer(Modifier.height(if (multi) 84.dp else 64.dp))
                         Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.CenterStart) {
                             ModeToggle(mode) { mode = it }
                         }
@@ -322,7 +322,8 @@ fun CarScreen(vm: MainViewModel) {
                             ModeToggle(mode) { mode = it }
                         }
                     }
-                    Info()
+                    // Vertical con letra/video: se oculta el título para que el contenido tenga espacio
+                    if (!(stack && mode != 0)) Info()
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Media(maxWidth, maxHeight.coerceAtLeast(48.dp))
@@ -357,7 +358,7 @@ fun CarScreen(vm: MainViewModel) {
                         ) { vm.cycleRepeat() }
                     }
                     if (!tight && !stack) Quick()
-                    if (stack && t != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    if (stack && mode == 0 && t != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         CarChip(Icons.Rounded.Shuffle, "Aleatorio", now.shuffle) { vm.toggleShuffle() }
                     }
                 }
