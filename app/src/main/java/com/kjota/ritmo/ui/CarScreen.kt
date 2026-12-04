@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.rounded.CallSplit
@@ -85,8 +86,12 @@ fun CarScreen(vm: MainViewModel) {
     var drag by remember { mutableStateOf<Float?>(null) }
 
     KeepScreenOn()
-    var vertical by remember { mutableStateOf(com.kjota.ritmo.data.Prefs.getLong(ctx, "car_vertical", 0L) == 1L) }
-    SystemUi(hideBars = false, landscape = !vertical, portrait = vertical)
+    // Gira solo con el teléfono: horizontal ↔ vertical (sin botón). FULL_SENSOR ignora el bloqueo de giro del sistema.
+    DisposableEffect(Unit) {
+        val act = ctx.findActivity()
+        act?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        onDispose { act?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
     var ambient by remember { androidx.compose.runtime.mutableIntStateOf(com.kjota.ritmo.data.Prefs.getLong(ctx, "ambient", 0L).toInt()) }
     var palette by remember { mutableStateOf(CoverPalette.fallback) }
     LaunchedEffect(t?.id) { t?.let { palette = CoverPalette.colors(ctx, it.thumbHq) } }
@@ -143,6 +148,7 @@ fun CarScreen(vm: MainViewModel) {
             val mh = this.maxHeight
             val mw = maxWidth
             val wide = mw >= 560.dp
+            val stackLayout = !wide && mh > mw
             var mode by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
             var videoFull by rememberSaveable { mutableStateOf(false) }
             var lyricsFull by rememberSaveable { mutableStateOf(false) }
@@ -292,10 +298,10 @@ fun CarScreen(vm: MainViewModel) {
             } else {
                 // Ventana chica (pantalla dividida): todo cabe sin scroll. La carátula usa el espacio que sobra.
                 val tight = mh < 460.dp
-                val stack = mw < 460.dp
+                val stack = stackLayout
                 val multi = ctx.findActivity()?.isInMultiWindowMode == true
                 // Ancho que ocupan los botones de arriba a la derecha (para no taparse con el selector)
-                val nBtns = 2 + (if (!multi) 1 else 0) + (if (!CarSplitService.enabled) 1 else 0)
+                val nBtns = 2 + (if (!CarSplitService.enabled) 1 else 0)
                 val topBtnsW = ((if (stack) 0 else 40) + nBtns * 60 + 20).dp
                 val big = (mh * 0.15f).coerceIn(44.dp, 72.dp)
                 val sideBtn = big * 0.78f
@@ -361,7 +367,7 @@ fun CarScreen(vm: MainViewModel) {
             // En pantalla dividida el asa del sistema queda justo arriba y en el centro: se baja un poco la fila
             // y en vertical la bola de luces va a la izquierda para no chocar con ese menú.
             val splitNow = ctx.findActivity()?.isInMultiWindowMode == true
-            val ballLeft = mw < 460.dp
+            val ballLeft = stackLayout
             if (ballLeft) Box(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = if (splitNow) 34.dp else 10.dp)) {
                 LightsButton(ambient) {
                     ambient = (ambient + 1) % 3
@@ -375,11 +381,6 @@ fun CarScreen(vm: MainViewModel) {
                 if (!ballLeft) LightsButton(ambient) {
                     ambient = (ambient + 1) % 3
                     com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
-                }
-                // En pantalla dividida Android no permite girar, así que el botón solo aparece a pantalla completa
-                if (ctx.findActivity()?.isInMultiWindowMode != true) CarRound(Icons.Rounded.ScreenRotation, if (vertical) "Poner horizontal" else "Poner vertical") {
-                    vertical = !vertical
-                    com.kjota.ritmo.data.Prefs.putLong(ctx, "car_vertical", if (vertical) 1L else 0L)
                 }
                 CarRound(Icons.Rounded.Navigation, "Abrir Waze") { openWaze() }
                 if (!CarSplitService.enabled) {
