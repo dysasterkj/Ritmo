@@ -296,7 +296,7 @@ fun CarScreen(vm: MainViewModel) {
                 val multi = ctx.findActivity()?.isInMultiWindowMode == true
                 // Ancho que ocupan los botones de arriba a la derecha (para no taparse con el selector)
                 val nBtns = 2 + (if (!multi) 1 else 0) + (if (!CarSplitService.enabled) 1 else 0)
-                val topBtnsW = (40 + nBtns * 60 + 20).dp
+                val topBtnsW = ((if (stack) 0 else 40) + nBtns * 60 + 20).dp
                 val big = (mh * 0.15f).coerceIn(44.dp, 72.dp)
                 val sideBtn = big * 0.78f
                 Column(
@@ -307,7 +307,7 @@ fun CarScreen(vm: MainViewModel) {
                     // Selector audio / letra / video a la izquierda; Waze y Salir quedan a la derecha
                     if (stack) {
                         // Vertical: los botones van solos arriba y el selector queda debajo, sin tapar nada
-                        Spacer(Modifier.height(64.dp))
+                        Spacer(Modifier.height(if (multi) 90.dp else 64.dp))
                         Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.CenterStart) {
                             ModeToggle(mode) { mode = it }
                         }
@@ -358,11 +358,21 @@ fun CarScreen(vm: MainViewModel) {
             }
 
             // Salir y Waze siempre visibles arriba a la derecha
+            // En pantalla dividida el asa del sistema queda justo arriba y en el centro: se baja un poco la fila
+            // y en vertical la bola de luces va a la izquierda para no chocar con ese menú.
+            val splitNow = ctx.findActivity()?.isInMultiWindowMode == true
+            val ballLeft = mw < 460.dp
+            if (ballLeft) Box(Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = if (splitNow) 34.dp else 10.dp)) {
+                LightsButton(ambient) {
+                    ambient = (ambient + 1) % 3
+                    com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
+                }
+            }
             Row(
-                Modifier.align(Alignment.TopEnd).padding(10.dp),
+                Modifier.align(Alignment.TopEnd).padding(start = 10.dp, end = 10.dp, bottom = 10.dp, top = if (splitNow) 34.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LightsButton(ambient) {
+                if (!ballLeft) LightsButton(ambient) {
                     ambient = (ambient + 1) % 3
                     com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
                 }
