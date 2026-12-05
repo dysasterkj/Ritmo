@@ -54,6 +54,9 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
     private var lib: androidx.media3.session.MediaLibraryService.MediaLibrarySession? = null
     private lateinit var player: ExoPlayer
     private lateinit var tail: ExoPlayer
+    // Volumen de la mezcla aplicado dentro del audio (ver GainProcessor).
+    private val mainGain = GainProcessor()
+    private val tailGain = GainProcessor()
 
     private val handler = Handler(Looper.getMainLooper())
     private var ticking = false
@@ -166,7 +169,10 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
                 val b = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                if (mainPlayer) b.setAudioProcessors(arrayOf<androidx.media3.common.audio.AudioProcessor>(LevelAnalyzer()))
+                b.setAudioProcessors(
+                    if (mainPlayer) arrayOf<androidx.media3.common.audio.AudioProcessor>(LevelAnalyzer(), mainGain)
+                    else arrayOf<androidx.media3.common.audio.AudioProcessor>(tailGain),
+                )
                 return b.build()
             }
         }
@@ -244,7 +250,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
         val now = SystemClock.elapsedRealtime()
         if (prerollId != id) {
             val item = p.currentMediaItem ?: return
-            tail.volume = 0f
+            tailGain.target = 0f
             tail.setMediaItem(item, p.currentPosition + 1_500L)
             tail.prepare()
             tail.playWhenReady = p.playWhenReady
@@ -283,8 +289,8 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
 
         // La "cola" ya suena en sincronía (en silencio): pasa a volumen completo y sigue la canción que termina.
         // Primero se silencia el principal (así nunca suena la misma canción dos veces con desfase = eco)...
-        player.volume = 0f
-        tail.volume = 1f
+        mainGain.target = 0f
+        tailGain.target = 1f
         tail.playWhenReady = true
 
         // Igualar el ritmo: la canción que entra suena al tempo de la que sale y vuelve poco a poco al suyo.
@@ -331,8 +337,8 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
         if (player.isPlaying) mixElapsed += dt
         val x = (mixElapsed.toFloat() / mixMs).coerceIn(0f, 1f)
         val (gin, gout) = gains(x)
-        player.volume = gin
-        tail.volume = gout
+        mainGain.target = gin
+        tailGain.target = gout
         if (mixRatio != 1f) player.setPlaybackSpeed(mixRatio + (1f - mixRatio) * x)
         MixBus.state.value = MixBus.state.value.copy(progress = x)
         val tailDead = tail.playbackState == Player.STATE_ENDED || tail.playbackState == Player.STATE_IDLE
@@ -354,7 +360,8 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             tail.stop()
             tail.clearMediaItems()
         } catch (_: Throwable) { }
-        player.volume = 1f
+        mainGain.target = 1f
+        tailGain.target = 0f
         if (mixRatio != 1f) { player.setPlaybackSpeed(1f); mixRatio = 1f }
         MixBus.state.value = MixBus.State()
     }
