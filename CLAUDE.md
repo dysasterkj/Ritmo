@@ -141,3 +141,6 @@ Enlace corto (apunta a la última versión): https://is.gd/ritmo2 → https://gi
 
 ## Firma (dic 2026)
 La llave de firma ya NO está en el repo. El workflow la decodifica del secreto `RITMO_KEYSTORE_B64` (PKCS12, alias `ritmo`) con la contraseña `RITMO_KS_PASS` y la pasa a Gradle por `RITMO_KS_FILE`/`RITMO_KS_PASS`. La llave antigua (`app/ritmo.keystore`, contraseña pública en el historial) quedó eliminada y no sirve para firmar. Quien instaló antes del cambio de llave debe desinstalar y reinstalar una vez. Si se pierde la llave nueva, no se puede actualizar sobre las instalaciones existentes: guardar copia privada.
+
+## Respaldo v2 (dic 2026)
+`Backup.build` versión 2: guarda TODOS los perfiles (`profiles[]`: id, nombre, `spec` del avatar, foto en base64 y sus json) + `current` + prefs. `restore` aplica cada perfil en su carpeta (`Profiles.dirOf`) y llama `Profiles.mergeRestored` (los del respaldo pisan por id, los locales que no están se conservan, p0 primero, vuelve el perfil activo del respaldo). Respaldos v1 (solo `files`) se siguen aceptando y solo afectan al perfil activo.

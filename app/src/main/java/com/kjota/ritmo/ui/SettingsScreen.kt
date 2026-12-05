@@ -282,7 +282,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                     if (txt != null && txt.contains("\"app\"")) restoreAsk = txt else bmsg = "Ese archivo no es un respaldo de Ritmo"
                 }
             }
-            SettingsCard("Respaldo", "Guarda tus favoritas, playlists, gustos y ajustes en un archivo. Tú eliges dónde: correo, Drive o el teléfono. No incluye el audio descargado.") {
+            SettingsCard("Respaldo", "Guarda todos tus perfiles (nombre y foto), favoritas, playlists, gustos y ajustes en un archivo. Tú eliges dónde: correo, Drive o el teléfono. No incluye el audio descargado.") {
                 GreenPill("Enviar por correo / Drive") {
                     try {
                         val f = com.kjota.ritmo.data.Backup.toCacheFile(bctx)
@@ -316,7 +316,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 AlertDialog(
                     onDismissRequest = { restoreAsk = null },
                     title = { Text("Restaurar respaldo") },
-                    text = { Text("Reemplaza tus favoritas, playlists, gustos y ajustes de este perfil por los del archivo. La app se reinicia.") },
+                    text = { Text("Vuelven tus perfiles (con nombre y foto), favoritas, playlists, gustos y ajustes del archivo. Los perfiles que ya tengas en este teléfono se conservan. La app se reinicia.") },
                     confirmButton = {
                         androidx.compose.material3.TextButton(onClick = {
                             restoreAsk = null

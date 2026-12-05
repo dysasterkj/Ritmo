@@ -35,7 +35,7 @@ object Profiles {
     private fun save(ctx: Context, l: List<P>) {
         val a = JSONArray()
         l.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name)) }
-        sp(ctx).edit().putString("list", a.toString()).apply()
+        sp(ctx).edit().putString("list", a.toString()).commit()
     }
 
     fun currentId(ctx: Context): String = sp(ctx).getString("current", "p0") ?: "p0"
@@ -43,11 +43,24 @@ object Profiles {
     fun current(ctx: Context): P = list(ctx).firstOrNull { it.id == currentId(ctx) } ?: list(ctx).first()
 
     /** Carpeta de datos del perfil activo. */
-    fun dir(ctx: Context): File {
+    fun dir(ctx: Context): File = dirOf(ctx, currentId(ctx)).also { it.mkdirs() }
+
+    /** Carpeta de datos de cualquier perfil (no la crea). */
+    fun dirOf(ctx: Context, id: String): File {
         val base = ctx.applicationContext.filesDir
-        val id = currentId(ctx)
-        if (id == "p0") return base
-        return File(base, "profiles/$id").also { it.mkdirs() }
+        return if (id == "p0") base else File(base, "profiles/$id")
+    }
+
+    /**
+     * Al restaurar un respaldo: vuelven los perfiles del respaldo (con su nombre) y los que ya existían
+     * en este teléfono se conservan. El perfil activo pasa a ser el que estaba activo al hacer el respaldo.
+     */
+    fun mergeRestored(ctx: Context, incoming: List<Pair<String, String>>, current: String) {
+        val ids = incoming.map { it.first }.toSet()
+        val merged = (incoming.map { P(it.first, it.second) } + list(ctx).filter { it.id !in ids })
+            .sortedBy { if (it.id == "p0") 0 else 1 }
+        save(ctx, merged)
+        if (current.isNotEmpty() && merged.any { it.id == current }) sp(ctx).edit().putString("current", current).commit()
     }
 
     fun add(ctx: Context, name: String): P {
@@ -115,6 +128,6 @@ object Profiles {
         sp(ctx).getString("av_$id", null) ?: if (avatarFile(ctx, id).exists()) "photo" else "letter"
 
     fun setAvatarSpec(ctx: Context, id: String, spec: String) {
-        sp(ctx).edit().putString("av_$id", spec).apply()
+        sp(ctx).edit().putString("av_$id", spec).commit()
     }
 }
