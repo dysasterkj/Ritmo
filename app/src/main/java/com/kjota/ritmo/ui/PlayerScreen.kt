@@ -2,6 +2,7 @@ package com.kjota.ritmo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -229,15 +230,6 @@ fun PlayerScreen(
                 LightsButton(ambient) {
                     ambient = (ambient + 1) % 3
                     com.kjota.ritmo.data.Prefs.putLong(ctx, "ambient", ambient.toLong())
-                }
-                if (mode == 1) {
-                    IconButton(onClick = onFullLyrics, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.Fullscreen, "Letra a pantalla completa", tint = Color.White)
-                    }
-                } else if (mode == 2) {
-                    IconButton(onClick = onVideoFull, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.Fullscreen, "Video a pantalla completa", tint = Color.White)
-                    }
                 }
             }
 
@@ -828,6 +820,7 @@ fun LyricsFullScreen(vm: MainViewModel, onClose: () -> Unit) {
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    .displayCutoutPadding() // debajo del notch / agujero de la cámara
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
