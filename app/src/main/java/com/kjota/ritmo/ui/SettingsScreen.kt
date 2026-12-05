@@ -465,6 +465,38 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
                 Text("Sin anuncios, sin cuentas y sin seguimiento. Todo se guarda solo en este dispositivo.", color = Pal.Dim, fontSize = 13.sp)
             }
         }
+
+        SettingsCard("Acerca de Ritmo", "Creada por Kelvin (Kjota) · proyecto personal, gratis, sin anuncios ni cuentas.") {
+            val actx = androidx.compose.ui.platform.LocalContext.current
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .clickable {
+                        try {
+                            actx.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.instagram.com/kjota_/"))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        } catch (_: Exception) { }
+                    }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text("📸", fontSize = 28.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("Sígueme en Instagram", color = Pal.Dim, fontSize = 13.sp)
+                    Text("@Kjota_", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                }
+                Text("Abrir", color = Pal.Green, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+            Text(
+                "Hecha con cariño por Kelvin. No está afiliada a YouTube ni a Google. El contenido pertenece a sus autores.",
+                color = Pal.Dim, fontSize = 12.5.sp,
+            )
+        }
     }
 }
 
@@ -502,7 +534,7 @@ private fun cardIcon(t: String) = when {
     t.startsWith("Actualiz") -> "⬇️"; t.startsWith("Modo auto") -> "🚗"; t.startsWith("Descargar") -> "👍"
     t.startsWith("Filtro") -> "🚫"; t.startsWith("Mix") -> "🎚️"; t.startsWith("Audio") -> "🎧"
     t.startsWith("Perfiles") -> "👤"; t.startsWith("Respaldo") -> "💾"; t.startsWith("Video") -> "🎬"
-    t.startsWith("Letra") -> "🎤"; t.startsWith("Motor") -> "⚙️"; t.startsWith("Almacen") -> "📦"; else -> "•"
+    t.startsWith("Letra") -> "🎤"; t.startsWith("Acerca") -> "💚"; t.startsWith("Motor") -> "⚙️"; t.startsWith("Almacen") -> "📦"; else -> "•"
 }
 
 @Composable
