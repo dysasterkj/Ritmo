@@ -185,7 +185,11 @@ fun AmbientLights(mode: Int, palette: List<Color>, modifier: Modifier = Modifier
 
 /** Barra de progreso en onda: la parte sonada ondula con bajos, medios y agudos; lo que falta es una línea tenue. */
 @Composable
-fun WaveBar(frac: Float, playing: Boolean, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun WaveBar(
+    frac: Float, playing: Boolean, onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier,
+    barHeight: androidx.compose.ui.unit.Dp = 46.dp, amp: Float = 1f,
+    stroke: androidx.compose.ui.unit.Dp = 4.dp, interactive: Boolean = true,
+) {
     val tick = frameTick()
     val st = remember { FloatArray(5) }
     val last = remember { longArrayOf(0L) }
@@ -195,17 +199,20 @@ fun WaveBar(frac: Float, playing: Boolean, onChange: (Float) -> Unit, onDone: ()
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(46.dp)
-            .pointerInput(Unit) {
-                detectTapGestures { o -> onC((o.x / size.width).coerceIn(0f, 1f)); onD() }
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { o -> onC((o.x / size.width).coerceIn(0f, 1f)) },
-                    onDragEnd = { onD() },
-                    onDragCancel = { onD() },
-                ) { c, _ -> c.consume(); onC((c.position.x / size.width).coerceIn(0f, 1f)) }
-            },
+            .height(barHeight)
+            .then(
+                if (!interactive) Modifier else Modifier
+                    .pointerInput(Unit) {
+                        detectTapGestures { o -> onC((o.x / size.width).coerceIn(0f, 1f)); onD() }
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { o -> onC((o.x / size.width).coerceIn(0f, 1f)) },
+                            onDragEnd = { onD() },
+                            onDragCancel = { onD() },
+                        ) { c, _ -> c.consume(); onC((c.position.x / size.width).coerceIn(0f, 1f)) }
+                    },
+            ),
     ) {
         val now = tick.longValue
         val dt = if (last[0] == 0L) 0.016f else ((now - last[0]) / 1e9f).coerceIn(0f, 0.1f)
@@ -220,13 +227,15 @@ fun WaveBar(frac: Float, playing: Boolean, onChange: (Float) -> Unit, onDone: ()
         val x1 = size.width - 10 * dp
         val px = x0 + (x1 - x0) * f.coerceIn(0f, 1f)
         val cy = size.height / 2f
-        val a1 = (1.2f + 7f * st[0]) * dp
-        val a2 = (0.4f + 4f * st[1]) * dp
-        val a3 = (0.2f + 2.4f * st[2]) * dp
+        val a1 = (1.2f + 7f * st[0]) * dp * amp
+        val a2 = (0.4f + 4f * st[1]) * dp * amp
+        val a3 = (0.2f + 2.4f * st[2]) * dp * amp
+        val sw = stroke.toPx()
+        val hh = min(12 * dp, size.height / 2f - 1f)
         val k1 = (2 * PI / (58 * dp)).toFloat()
         val k2 = (2 * PI / (27 * dp)).toFloat()
         val k3 = (2 * PI / (12 * dp)).toFloat()
-        drawLine(Color.White.copy(alpha = 0.28f), Offset(px, cy), Offset(x1, cy), strokeWidth = 4 * dp, cap = StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.28f), Offset(px, cy), Offset(x1, cy), strokeWidth = sw, cap = StrokeCap.Round)
         val path = Path()
         var x = x0
         var first = true
@@ -237,8 +246,8 @@ fun WaveBar(frac: Float, playing: Boolean, onChange: (Float) -> Unit, onDone: ()
             x += 3f
         }
         if (first) path.moveTo(x0, cy)
-        drawPath(path, Color.White, style = Stroke(width = 4 * dp, cap = StrokeCap.Round))
-        drawRoundRect(Color.White, Offset(px - 1.5f * dp, cy - 12 * dp), Size(3 * dp, 24 * dp), CornerRadius(2 * dp))
+        drawPath(path, Color.White, style = Stroke(width = sw, cap = StrokeCap.Round))
+        drawRoundRect(Color.White, Offset(px - 1.5f * dp, cy - hh), Size(3 * dp, hh * 2f), CornerRadius(2 * dp))
     }
 }
 

@@ -72,7 +72,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -400,11 +399,10 @@ private fun MiniPlayer(vm: MainViewModel, miniAlpha: () -> Float = { 1f }, onOpe
                 Icon(Icons.Rounded.Close, "Cerrar reproductor", tint = Pal.Dim, modifier = Modifier.size(20.dp))
             }
         }
-        LinearProgressIndicator(
-            progress = { frac },
-            modifier = Modifier.fillMaxWidth().height(2.dp),
-            color = Pal.Green,
-            trackColor = Color.White.copy(alpha = 0.12f),
+        WaveBar(
+            frac = frac, playing = now.isPlaying, onChange = { }, onDone = { },
+            modifier = Modifier.padding(horizontal = 6.dp),
+            barHeight = 16.dp, amp = 0.45f, stroke = 2.dp, interactive = false,
         )
     }
 }

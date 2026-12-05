@@ -33,8 +33,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -477,18 +475,13 @@ fun VideoFullScreen(
                     ).padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     val frac = dragFrac ?: if (v.dur > 0) (v.pos.toFloat() / v.dur).coerceIn(0f, 1f) else 0f
-                    Slider(
-                        value = frac,
-                        onValueChange = { dragFrac = it; touch++ },
-                        onValueChangeFinished = {
+                    WaveBar(
+                        frac = frac, playing = v.playing,
+                        onChange = { dragFrac = it; touch++ },
+                        onDone = {
                             dragFrac?.let { v.seekTo((it * v.dur).toLong()) }
                             dragFrac = null
                         },
-                        colors = SliderDefaults.colors(
-                            thumbColor = Pal.Green,
-                            activeTrackColor = Pal.Green,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.3f),
-                        ),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val shown = dragFrac?.let { (it * v.dur).toLong() } ?: v.pos
