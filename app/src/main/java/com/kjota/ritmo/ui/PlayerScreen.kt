@@ -1,6 +1,8 @@
 package com.kjota.ritmo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -641,6 +643,16 @@ internal fun LyricsPanel(
     ) {
         val mine = ly.trackId == track.id
         val data = if (mine) ly.data else null
+        val lctx = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(Unit) { LyricStyle.load(lctx) }
+        val nowS by vm.now.collectAsStateWithLifecycle()
+        val durMs = if (nowS.durationMs > 0) nowS.durationMs else track.durationSec * 1000L
+        // Letra sin tiempos: se estiman para mostrarla igual en modo karaoke
+        val est = remember(data, durMs) {
+            if (data != null && !data.synced && !data.plain.isNullOrBlank() && durMs > 0)
+                com.kjota.ritmo.engine.Lyrics.estimate(data.plain, durMs).takeIf { it.isNotEmpty() }
+            else null
+        }
         when {
             !mine || ly.loading -> CircularProgressIndicator(color = Pal.Green, strokeWidth = 3.dp)
 
@@ -651,42 +663,14 @@ internal fun LyricsPanel(
                 modifier = Modifier.padding(24.dp),
             )
 
-            data.synced -> {
-                val state = rememberLazyListState()
-                // Se adelanta un poco la línea (la posición llega cada 250 ms y el scroll tarda en animarse)
-                val active = data.lines.indexOfLast { it.timeMs <= positionMs + 600L }
-                LaunchedEffect(active) {
-                    // La línea activa se centra según el alto real del panel (en ventanas bajas no quedaba visible a tiempo)
-                    val vh = state.layoutInfo.viewportSize.height
-                    if (active >= 0) state.animateScrollToItem(active, -(vh * 0.30f).toInt())
-                }
-                LazyColumn(
-                    state = state,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 90.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    itemsIndexed(data.lines) { i, line ->
-                        val isActive = i == active
-                        Column(Modifier.fillMaxWidth().clickable { vm.seekTo(line.timeMs) }) {
-                            Text(
-                                line.text.ifBlank { "♪" },
-                                fontSize = (if (isActive) 24f * k else 20f * k).sp,
-                                fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
-                                color = if (isActive) Color.White else Color.White.copy(alpha = 0.42f),
-                            )
-                            val tr = trans?.getOrNull(i)
-                            if (!tr.isNullOrBlank() && line.text.isNotBlank()) {
-                                Text(
-                                    tr, fontSize = (15f * k).sp, fontWeight = FontWeight.Medium,
-                                    color = if (isActive) Color(0xFFFFD6F0) else Color.White.copy(alpha = 0.32f),
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            data.synced || est != null -> KaraokeLines(
+                vm = vm,
+                lines = if (data.synced) data.lines else est!!,
+                positionMs = positionMs,
+                estimated = !data.synced,
+                k = k,
+                trans = trans,
+            )
 
             trans != null -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -717,9 +701,78 @@ internal fun LyricsPanel(
                 }
             }
         }
+        if (data != null) {
+            // Círculo de color: cambia el color con el que se pinta la letra
+            IconButton(
+                onClick = { LyricStyle.set(lctx, (LyricStyle.idx + 1) % LyricStyle.colors.size) },
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = if (onExpand != null) 44.dp else 4.dp, top = 4.dp).size(40.dp),
+            ) {
+                Box(
+                    Modifier.size(20.dp).clip(CircleShape).background(LyricStyle.colors[LyricStyle.idx])
+                        .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                )
+            }
+        }
         if (onExpand != null) {
             IconButton(onClick = onExpand, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(40.dp)) {
                 Icon(Icons.Rounded.Fullscreen, "Expandir letra", tint = Color.White.copy(alpha = 0.85f))
+            }
+        }
+    }
+}
+
+/** Letra completa estilo karaoke: lo ya cantado queda de color y la línea actual se va pintando. */
+@Composable
+private fun KaraokeLines(
+    vm: MainViewModel, lines: List<com.kjota.ritmo.engine.LyricLine>, positionMs: Long,
+    estimated: Boolean, k: Float, trans: List<String>?,
+) {
+    val accent = LyricStyle.colors[LyricStyle.idx]
+    val state = rememberLazyListState()
+    val active = lines.indexOfLast { it.timeMs <= positionMs + 300L && (!estimated || it.text.isNotBlank()) }
+    LaunchedEffect(active) {
+        val vh = state.layoutInfo.viewportSize.height
+        if (active >= 0) state.animateScrollToItem(active, -(vh * 0.30f).toInt())
+    }
+    LazyColumn(
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 70.dp, bottom = 90.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        itemsIndexed(lines) { i, line ->
+            if (estimated && line.text.isBlank()) {
+                Spacer(Modifier.height(8.dp))
+                return@itemsIndexed
+            }
+            val isActive = i == active
+            val nextT = lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 5000L)
+            val span = (nextT - line.timeMs).coerceIn(600L, 7000L)
+            val prog = ((positionMs + 200L - line.timeMs).toFloat() / (span * 0.8f)).coerceIn(0f, 1f)
+            val target = when { isActive -> prog; i < active -> 1f; else -> 0f }
+            val pa by androidx.compose.animation.core.animateFloatAsState(
+                target, androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.LinearEasing), label = "karaoke",
+            )
+            val text = line.text.ifBlank { "♪" }
+            val cut = (pa * text.length).toInt().coerceIn(0, text.length)
+            val done = if (i < active) accent.copy(alpha = 0.72f) else accent
+            val rest = if (i < active) done else Color.White.copy(alpha = if (isActive) 0.95f else 0.5f)
+            Column(Modifier.fillMaxWidth().clickable { vm.seekTo(line.timeMs) }) {
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = done)) { append(text.substring(0, cut)) }
+                        withStyle(androidx.compose.ui.text.SpanStyle(color = rest)) { append(text.substring(cut)) }
+                    },
+                    fontSize = (22f * k).sp, lineHeight = (29f * k).sp, fontWeight = FontWeight.Bold,
+                )
+                val tr = trans?.getOrNull(i)
+                if (!tr.isNullOrBlank() && line.text.isNotBlank()) {
+                    Text(
+                        tr, fontSize = (15f * k).sp, fontWeight = FontWeight.Medium,
+                        color = if (isActive) Color(0xFFFFD6F0) else Color.White.copy(alpha = 0.4f),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
         }
     }

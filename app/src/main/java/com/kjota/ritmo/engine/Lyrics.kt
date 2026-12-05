@@ -36,7 +36,25 @@ object Lyrics {
             try {
                 val o = JSONObject(cacheFile.readText())
                 val d = build(o.optString("s").nullIfBlank(), o.optString("p").nullIfBlank())
-                if (d != null) { mem[t.id] = d; return@withContext d }
+                if (d != null) {
+                    // Letra sin tiempos guardada con una versión vieja: se intenta de nuevo conseguir una con tiempos (karaoke)
+                    if (!d.synced && o.optInt("v", 1) < 2) {
+                        try {
+                            val f = lookup(t)
+                            val s2 = f?.str("syncedLyrics")
+                            if (f != null && s2 != null) {
+                                val nd = build(s2, f.str("plainLyrics") ?: d.plain)
+                                if (nd != null && nd.synced) {
+                                    mem[t.id] = nd
+                                    try { cacheFile.writeText(JSONObject().put("s", s2).put("p", f.str("plainLyrics") ?: "").put("v", 2).toString()) } catch (_: Exception) { }
+                                    return@withContext nd
+                                }
+                            }
+                            cacheFile.writeText(JSONObject().put("s", "").put("p", d.plain ?: "").put("v", 2).toString())
+                        } catch (_: Exception) { }
+                    }
+                    mem[t.id] = d; return@withContext d
+                }
             } catch (_: Exception) { }
         }
 
@@ -53,7 +71,7 @@ object Lyrics {
             if (d == null) { mem[t.id] = NONE; return@withContext null }
             mem[t.id] = d
             try {
-                cacheFile.writeText(JSONObject().put("s", synced ?: "").put("p", plain ?: "").toString())
+                cacheFile.writeText(JSONObject().put("s", synced ?: "").put("p", plain ?: "").put("v", 2).toString())
             } catch (_: Exception) { }
             d
         } catch (_: Exception) {
@@ -103,25 +121,55 @@ object Lyrics {
 
     private fun lookup(t: Track): JSONObject? {
         val (artist, title) = guessArtistAndTitle(t)
+        // Se prefiere SIEMPRE una letra con tiempos (karaoke); la de solo texto queda de respaldo.
+        var plainFallback: JSONObject? = null
+        fun consider(o: JSONObject?): Boolean {
+            if (o == null) return false
+            if (o.str("syncedLyrics") != null) return true
+            if (plainFallback == null && o.str("plainLyrics") != null) plainFallback = o
+            return false
+        }
         // 0) Coincidencia exacta (título + artista + duración).
         try {
             val dur = if (t.durationSec > 0) "&duration=${t.durationSec}" else ""
             httpGet("https://lrclib.net/api/get?track_name=${enc(title)}&artist_name=${enc(artist)}$dur")?.let {
                 val o = JSONObject(it)
-                if (o.str("syncedLyrics") != null || o.str("plainLyrics") != null) return o
+                if (consider(o)) return o
             }
         } catch (_: Exception) { }
         // 1) Búsqueda precisa por título + artista.
-        var arr = search("track_name=${enc(title)}&artist_name=${enc(artist)}")
-        var best = arr?.let { pick(it, t.durationSec) }
-        if (best != null) return best
+        var best = search("track_name=${enc(title)}&artist_name=${enc(artist)}")?.let { pick(it, t.durationSec) }
+        if (consider(best)) return best
         // 2) Búsqueda libre.
-        arr = search("q=${enc("$artist $title")}")
-        best = arr?.let { pick(it, t.durationSec) }
-        if (best != null) return best
+        best = search("q=${enc("$artist $title")}")?.let { pick(it, t.durationSec) }
+        if (consider(best)) return best
         // 3) Solo el título.
-        arr = search("q=${enc(title)}")
-        return arr?.let { pick(it, t.durationSec) }
+        best = search("q=${enc(title)}")?.let { pick(it, t.durationSec) }
+        if (consider(best)) return best
+        return plainFallback
+    }
+
+    /**
+     * Letra sin tiempos: se reparten las líneas a lo largo de la canción según su largo (aproximado).
+     * Mantiene las líneas en blanco para que coincida con la traducción.
+     */
+    fun estimate(plain: String, durMs: Long): List<LyricLine> {
+        if (durMs < 20_000) return emptyList()
+        val raw = plain.split("\n").map { it.trim() }
+        val w = raw.mapIndexed { i, s ->
+            if (s.isBlank()) 0.0
+            else s.length.coerceAtLeast(10).toDouble() + (if (raw.getOrNull(i + 1)?.isBlank() == true) 14.0 else 0.0)
+        }
+        val total = w.sum()
+        if (total <= 0.0) return emptyList()
+        val start = durMs * 0.07
+        val span = durMs * 0.86
+        var acc = 0.0
+        return raw.mapIndexed { i, s ->
+            val t = (start + span * acc / total).toLong()
+            acc += w[i]
+            LyricLine(t, s)
+        }
     }
 
     /** Respaldo: lyrics.ovh (solo texto, sin tiempos). */

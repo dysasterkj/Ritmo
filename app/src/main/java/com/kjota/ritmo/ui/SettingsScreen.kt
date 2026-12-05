@@ -329,6 +329,15 @@ fun SettingsScreen(vm: MainViewModel, onOpenEq: () -> Unit) {
             }
         }
 
+        SettingsCard("Letra", "Color con el que se pinta la letra mientras se canta (estilo karaoke).") {
+            val lctx = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.LaunchedEffect(Unit) { LyricStyle.load(lctx) }
+            ChipRow(LyricStyle.names, LyricStyle.idx) { LyricStyle.set(lctx, it) }
+            Text(
+                "♪ Así se ve la línea que suena",
+                color = LyricStyle.colors[LyricStyle.idx], fontWeight = FontWeight.Bold, fontSize = 18.sp,
+            )
+        }
         SettingsCard("Video", "Calidad máxima al ver videos. Si va entrecortado, baja la calidad.") {
             ChipRow(listOf("360p", "480p", "720p", "1080p"), listOf(360, 480, 720, 1080).indexOf(vh)) {
                 vm.setVideoHeight(listOf(360, 480, 720, 1080)[it])
@@ -493,7 +502,7 @@ private fun cardIcon(t: String) = when {
     t.startsWith("Actualiz") -> "⬇️"; t.startsWith("Modo auto") -> "🚗"; t.startsWith("Descargar") -> "👍"
     t.startsWith("Filtro") -> "🚫"; t.startsWith("Mix") -> "🎚️"; t.startsWith("Audio") -> "🎧"
     t.startsWith("Perfiles") -> "👤"; t.startsWith("Respaldo") -> "💾"; t.startsWith("Video") -> "🎬"
-    t.startsWith("Motor") -> "⚙️"; t.startsWith("Almacen") -> "📦"; else -> "•"
+    t.startsWith("Letra") -> "🎤"; t.startsWith("Motor") -> "⚙️"; t.startsWith("Almacen") -> "📦"; else -> "•"
 }
 
 @Composable

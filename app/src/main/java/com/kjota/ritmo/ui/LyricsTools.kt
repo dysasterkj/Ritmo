@@ -62,6 +62,23 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Botones flotantes de la letra a pantalla completa: Compartir y Traducir. */
+/** Color con el que se "pinta" la letra al cantarse (karaoke). Se cambia en Ajustes → Letra o con el círculo del panel. */
+object LyricStyle {
+    val names = listOf("Amarillo", "Verde", "Rosa", "Celeste", "Naranja", "Blanco")
+    val colors = listOf(
+        Color(0xFFFFD60A), Color(0xFF30E070), Color(0xFFFF6FD8),
+        Color(0xFF4FC3F7), Color(0xFFFF9F43), Color(0xFFFFFFFF),
+    )
+    var idx by androidx.compose.runtime.mutableIntStateOf(0)
+    fun load(ctx: android.content.Context) {
+        idx = com.kjota.ritmo.data.Prefs.getLong(ctx, "lyric_color", 0L).toInt().coerceIn(0, colors.size - 1)
+    }
+    fun set(ctx: android.content.Context, i: Int) {
+        idx = i.coerceIn(0, colors.size - 1)
+        com.kjota.ritmo.data.Prefs.putLong(ctx, "lyric_color", idx.toLong())
+    }
+}
+
 @Composable
 fun LyricsActionPills(trLabel: String, busy: Boolean, onShare: () -> Unit, onTranslate: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
