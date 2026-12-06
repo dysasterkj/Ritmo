@@ -25,6 +25,9 @@ export async function Settings() {
     ${profs.list.map((p) => `<div class="li" data-pf="${p.id}" style="cursor:pointer">${avatarHtml(p, 38, avs[p.id])}<div class="grow"><b>${esc(p.name)}</b><div class="sub">${p.id === profs.current ? 'En uso' : 'Tocar para cambiar'}</div></div><button class="btn sm" data-ed="${p.id}">Editar</button></div>`).join('')}
     <div style="margin-top:10px"><button class="btn sm" id="addp">＋ Nuevo perfil</button></div></div>
 
+  <div class="glass scard"><h3>🧩 Widgets</h3><p>Mini reproductores flotantes que se quedan sobre el escritorio (también desde el icono de la bandeja). Arrástralos donde quieras; recuerdan su posición.</p>
+    <div class="row wrap"><button class="btn" data-wg="s">Pequeño</button><button class="btn" data-wg="m">Mediano</button><button class="btn" data-wg="l">Grande</button></div></div>
+
   <div class="glass scard"><h3>💾 Respaldo</h3><p>Un solo archivo con todos tus perfiles (nombre y foto), favoritas, recientes, playlists, gustos y ajustes. Es el mismo formato de la app del teléfono: puedes pasar tu biblioteca de un lado a otro. No incluye el audio descargado.</p>
     <div class="row wrap"><button class="btn" id="bk">Guardar respaldo</button><button class="btn" id="rs">Restaurar respaldo</button></div></div>
 
@@ -74,6 +77,8 @@ export async function Settings() {
   el.querySelectorAll('[data-pf]').forEach((r) => { r.onclick = (e) => { if (e.target.closest('[data-ed]')) return; if (r.dataset.pf !== profs.current) invoke('prof:switch', r.dataset.pf); }; });
   el.querySelectorAll('[data-ed]').forEach((b) => { b.onclick = () => profileDialog(profs.list.find((p) => p.id === b.dataset.ed)); });
   $('#addp').onclick = () => profileDialog(null);
+  // Widgets
+  document.querySelectorAll('[data-wg]').forEach((b) => { b.onclick = async () => { const on_ = await invoke('widget:toggle', b.dataset.wg); toast(on_ ? 'Widget abierto' : 'Widget cerrado'); }; });
   // Respaldo
   $('#bk').onclick = async () => { const t = await invoke('backup:build'); const f = await invoke('backup:save', t, `ritmo-respaldo-${new Date().toISOString().slice(0, 10)}.json`); if (f) toast('Respaldo guardado en ' + f, 5000); };
   $('#rs').onclick = async () => {

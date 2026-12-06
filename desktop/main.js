@@ -1,6 +1,6 @@
 'use strict';
 // Ritmo para PC — proceso principal: yt-dlp, servidor local de audio, archivos, letras, descargas, importar, actualizar.
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Tray, nativeImage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -746,6 +746,75 @@ const H = {
 };
 for (const [ch, fn] of Object.entries(H)) ipcMain.handle(ch, async (e, ...a) => { try { return await fn(e, ...a); } catch (err) { throw new Error(String(err && err.message ? err.message : err)); } });
 
+
+// ------------------------------------------------------------------ Widgets (mini reproductores)
+
+const WSIZES = { s: [340, 92], m: [340, 190], l: [340, 400] };
+const widgets = {};
+let wState = null, tray = null;
+const wFile = () => path.join(app.getPath('userData'), 'widgets.json');
+function wLoad() { try { return JSON.parse(fs.readFileSync(wFile(), 'utf8')); } catch { return {}; } }
+function wSave(patch) { const d = Object.assign(wLoad(), patch); try { fs.writeFileSync(wFile(), JSON.stringify(d)); } catch { /* sin permiso */ } }
+function openWidget(k) {
+  if (widgets[k]) { widgets[k].show(); return; }
+  const saved = (wLoad().pos || {})[k];
+  const [w, h] = WSIZES[k];
+  const wa = screen.getPrimaryDisplay().workArea;
+  const x = saved ? saved.x : wa.x + wa.width - w - 20, y = saved ? saved.y : wa.y + 20;
+  const bw = new BrowserWindow({
+    width: w, height: h, x, y, frame: false, transparent: true, resizable: false, skipTaskbar: true, alwaysOnTop: true,
+    hasShadow: false, show: false, title: 'Ritmo widget',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  bw.setAlwaysOnTop(true, 'floating');
+  bw.loadFile(path.join(__dirname, 'renderer', 'widget.html'), { query: { size: k } });
+  bw.once('ready-to-show', () => bw.show());
+  bw.on('moved', () => { const [px, py] = bw.getPosition(); const pos = wLoad().pos || {}; pos[k] = { x: px, y: py }; wSave({ pos }); });
+  bw.on('closed', () => { delete widgets[k]; });
+  widgets[k] = bw;
+  const o = new Set(wLoad().open || []); o.add(k); wSave({ open: [...o] });
+}
+function closeWidget(k, remember = true) {
+  if (widgets[k]) { const b = widgets[k]; delete widgets[k]; b.destroy(); }
+  if (remember) { const o = new Set(wLoad().open || []); o.delete(k); wSave({ open: [...o] }); }
+}
+function toggleWidget(k) { if (widgets[k]) closeWidget(k); else openWidget(k); }
+function sendMain(c) { if (win && !win.isDestroyed()) win.webContents.send('widget:do', c); }
+function showMain() { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
+function buildTray() {
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png')).resize({ width: 16, height: 16 }));
+    tray.setToolTip('Ritmo');
+    const menu = () => Menu.buildFromTemplate([
+      { label: 'Abrir Ritmo', click: showMain },
+      { type: 'separator' },
+      { label: 'Reproducir / pausa', click: () => sendMain('toggle') },
+      { label: 'Siguiente', click: () => sendMain('next') },
+      { label: 'Anterior', click: () => sendMain('prev') },
+      { type: 'separator' },
+      { label: 'Widget pequeño', type: 'checkbox', checked: !!widgets.s, click: () => toggleWidget('s') },
+      { label: 'Widget mediano', type: 'checkbox', checked: !!widgets.m, click: () => toggleWidget('m') },
+      { label: 'Widget grande', type: 'checkbox', checked: !!widgets.l, click: () => toggleWidget('l') },
+      { type: 'separator' },
+      { label: 'Salir', click: () => app.quit() },
+    ]);
+    tray.on('click', showMain);
+    tray.on('right-click', () => tray.popUpContextMenu(menu()));
+  } catch { /* sin bandeja */ }
+}
+H['widget:push'] = (_, d) => { wState = d; for (const b of Object.values(widgets)) if (!b.isDestroyed()) b.webContents.send('widget:state', d); return true; };
+H['widget:ready'] = (e) => { if (wState) e.sender.send('widget:state', wState); return true; };
+H['widget:toggle'] = (_, k) => { if (WSIZES[k]) toggleWidget(k); return !!widgets[k]; };
+H['widget:list'] = () => Object.keys(widgets);
+H['widget:cmd'] = (_, c) => {
+  if (c.startsWith('close:')) closeWidget(c.slice(6));
+  else if (c === 'show') showMain();
+  else { if (c.startsWith('nav:')) showMain(); sendMain(c); }
+  return true;
+};
+
+for (const ch of ['widget:push','widget:ready','widget:toggle','widget:list','widget:cmd']) { const fn = H[ch]; ipcMain.handle(ch, async (e, ...a) => fn(e, ...a)); }
+
 // ------------------------------------------------------------------ Ventana
 
 async function createWindow() {
@@ -761,7 +830,7 @@ async function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); } });
   await win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; app.quit(); });
 }
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -769,6 +838,9 @@ app.whenReady().then(async () => {
   prepareBinaries();
   await startServer();
   await createWindow();
+  buildTray();
+  for (const k of (wLoad().open || [])) if (WSIZES[k]) openWidget(k);
   setTimeout(() => { updateEngine(false).catch(() => {}); }, 15000);
 });
+app.on('before-quit', () => { for (const k of Object.keys(widgets)) closeWidget(k, false); });
 app.on('window-all-closed', () => { for (const p of activeProcs) { try { p.kill(); } catch { /* ya salió */ } } app.quit(); });

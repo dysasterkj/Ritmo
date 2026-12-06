@@ -6,6 +6,7 @@ import { go, artistDialog } from './views.js';
 import { drawSide, drawBar } from './ui.js';
 import { startFrames, applyAmbient } from './lights.js';
 import { applyAccent } from './settings.js';
+import { initWidgets } from './widgets.js';
 import { openFull, closeFull, F } from './full.js';
 
 async function boot() {
@@ -19,6 +20,7 @@ async function boot() {
   drawSide(); drawBar();
   startFrames(); applyAmbient();
   go('home');
+  initWidgets();
   P.restoreSession();
   const small = () => document.body.classList.toggle('small', innerWidth < 1000);
   small(); addEventListener('resize', small);

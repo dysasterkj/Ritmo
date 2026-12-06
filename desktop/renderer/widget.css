@@ -1,0 +1,28 @@
+*{box-sizing:border-box;margin:0;user-select:none}
+html,body{height:100%;background:transparent;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;overflow:hidden}
+#w{position:relative;height:100%;border-radius:22px;overflow:hidden;background:linear-gradient(135deg,rgba(18,40,34,.94),rgba(20,18,44,.94) 60%,rgba(10,12,18,.96));border:1px solid rgba(255,255,255,.16);-webkit-app-region:drag;display:flex;padding:12px;gap:12px}
+#w.s{align-items:center}
+#w.m,#w.l{flex-direction:column}
+button{-webkit-app-region:no-drag;border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;font-size:15px}
+button:hover{background:rgba(255,255,255,.22)}
+button.big{width:44px;height:44px;background:#1ed760;color:#000;font-size:18px}
+button.on{color:#1ed760}
+.cd{flex:none;border-radius:50%;background:#111 center/cover;box-shadow:0 0 0 2px rgba(255,255,255,.12);position:relative}
+.cd::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#0b0d10;box-shadow:0 0 0 2px rgba(255,255,255,.2)}
+.cd.spin{animation:sp 7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.meta{min-width:0;flex:1}
+.meta b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta span{display:block;font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;align-items:center;gap:8px;justify-content:center}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden;-webkit-app-region:no-drag;cursor:pointer}
+.bar i{display:block;height:100%;background:#1ed760;width:0}
+.top{display:flex;gap:12px;align-items:center}
+.l .cd{align-self:center}
+.l .meta{text-align:center;flex:none}
+.l .meta b{font-size:17px}
+.x{position:absolute;top:6px;right:8px;width:22px;height:22px;font-size:11px;opacity:0;background:rgba(0,0,0,.4)}
+#w:hover .x{opacity:1}
+.sp{flex:1}
+.nav{display:flex;gap:8px;justify-content:center}
+.nav button{border-radius:14px;width:auto;padding:0 12px;font-size:12px;height:30px}
