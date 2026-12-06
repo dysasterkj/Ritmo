@@ -1,0 +1,39 @@
+name: Compilar PC (Windows)
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Descargar yt-dlp y ffmpeg
+        run: |
+          mkdir -p bin
+          curl -L -o bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+          curl -L -o ff.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          unzip -q ff.zip -d ffx
+          cp ffx/*/bin/ffmpeg.exe bin/ffmpeg.exe
+          rm -rf ff.zip ffx
+          ls -la bin
+      - name: Versión
+        run: npm pkg set version=1.0.${{ github.run_number }}
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=desktop-v1.0.${{ github.run_number }}
+          MSG=$(git log -1 --format=%b%n%s | sed '/^Co-Authored-By/d;/^Claude-Session/d')
+          gh release create "$TAG" dist/Ritmo-Setup.exe --title "Ritmo PC $TAG" --notes "$MSG" --latest=false
